@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinterest — Save to a board</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:#e9e9e9;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;align-items:center;padding:22px 0 30px;color:#111}
+  .phone{width:390px;max-width:96vw;background:#fff;border-radius:36px;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.22);position:relative;height:760px;display:flex;flex-direction:column}
+  /* header */
+  header{padding:14px 16px 8px;display:flex;align-items:center;gap:12px}
+  .logo{width:34px;height:34px;border-radius:50%;background:#e60023;color:#fff;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}
+  .search{flex:1;background:#efefef;border-radius:24px;padding:10px 14px;color:#5f5f5f;font-size:15px}
+  .bell{font-size:19px;color:#111}
+  .tabs{display:flex;gap:20px;padding:6px 18px 10px;font-size:15px;color:#111}
+  .tabs b{border-bottom:3px solid #111;padding-bottom:3px}
+  .tabs span{color:#333}
+  /* feed */
+  .feed{flex:1;position:relative;padding:2px 12px 0;overflow:hidden}
+  .pin{background:#fff;border-radius:20px;position:relative}
+  .art{height:342px;border-radius:20px;position:relative;overflow:hidden;background:linear-gradient(180deg,#f3e4cf 0 58%,#c99b6a 58% 100%)}
+  .cab{position:absolute;background:#fdfaf4;border-radius:6px;box-shadow:inset 0 0 0 2px #e3d5bd}
+  .cab.a{left:26px;top:28px;width:96px;height:120px}
+  .cab.b{left:138px;top:28px;width:96px;height:120px}
+  .cab.c{left:250px;top:28px;width:96px;height:120px}
+  .shelf{position:absolute;left:26px;top:176px;width:320px;height:10px;background:#8a5a33;border-radius:5px}
+  .jar{position:absolute;border-radius:6px 6px 4px 4px;background:#dfe9e4;border:2px solid #b9cdc2}
+  .jar.a{left:52px;top:138px;width:26px;height:38px}.jar.b{left:92px;top:146px;width:20px;height:30px;background:#f2d8c9;border-color:#dfb49c}
+  .jar.c{left:272px;top:138px;width:26px;height:38px;background:#f6ecc9;border-color:#ddc98f}
+  .plant{position:absolute;left:170px;top:128px;width:34px;height:48px}
+  .plant:before{content:"";position:absolute;left:12px;bottom:0;width:12px;height:18px;background:#b4562f;border-radius:2px 2px 5px 5px}
+  .plant:after{content:"";position:absolute;left:2px;top:0;width:30px;height:30px;background:#4e7d4a;border-radius:50% 50% 50% 6px}
+  .counter{position:absolute;left:0;right:0;top:252px;height:14px;background:#7c4c28}
+  .stool{position:absolute;bottom:26px;width:44px;height:56px;background:#33413a;border-radius:8px 8px 3px 3px}
+  .stool.a{left:70px}.stool.b{left:262px;background:#6d3f2a}
+  .pinmeta{padding:10px 4px 0;display:flex;align-items:flex-start;gap:10px}
+  .pinmeta .t{flex:1}
+  .pinmeta h1{font-size:17px;line-height:1.25;font-weight:700}
+  .pinmeta p{font-size:13px;color:#5f5f5f;margin-top:3px}
+  .avatar{width:30px;height:30px;border-radius:50%;background:#7a9e7e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+  .who{font-size:13px;margin-top:8px;display:flex;align-items:center;gap:7px}
+  /* save button */
+  #saveBtn{position:absolute;top:14px;right:14px;background:#e60023;color:#fff;border:none;font-size:16px;font-weight:700;padding:13px 20px;border-radius:26px;cursor:pointer;touch-action:none;z-index:6;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+  #saveBtn.saved{background:#111}
+  #saveBtn:active{transform:scale(.97)}
+  .below{display:flex;gap:12px;margin-top:14px}
+  .mini{flex:1;height:110px;border-radius:16px}
+  .mini.a{background:linear-gradient(160deg,#b7cdd8,#e8ddcb)}
+  .mini.b{background:linear-gradient(160deg,#d9b8a3,#8fa382)}
+  /* board tray */
+  #tray{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.22);padding:14px 16px 12px;transform:translateY(110%);transition:transform .28s cubic-bezier(.3,1.2,.4,1);z-index:8}
+  #tray.open{transform:translateY(0)}
+  #previewLine{font-size:15px;font-weight:700;text-align:center;min-height:20px}
+  #previewSub{font-size:13px;color:#5f5f5f;text-align:center;margin-top:2px;min-height:17px}
+  #boards{display:flex;gap:10px;margin-top:12px}
+  .board{flex:1;border-radius:16px;padding:8px 6px 9px;text-align:center;border:3px solid transparent;background:#f7f7f7;transition:transform .15s,border-color .15s}
+  .board .cover{height:52px;border-radius:10px;margin-bottom:6px}
+  .board .nm{font-size:12.5px;font-weight:700;line-height:1.15}
+  .board .ct{font-size:11.5px;color:#5f5f5f}
+  .board.hot{border-color:#e60023;transform:translateY(-8px) scale(1.04);background:#fff}
+  .c1{background:linear-gradient(150deg,#e8b04b,#b4562f)}.c2{background:linear-gradient(150deg,#f3e4cf,#8a5a33)}
+  .c3{background:linear-gradient(150deg,#b7cdd8,#4e7d4a)}.c4{background:linear-gradient(150deg,#d9c7e7,#33413a)}
+  #cancelZone{margin-top:12px;text-align:center;font-size:14px;color:#767676;padding:9px;border-radius:20px;background:#efefef}
+  #cancelZone.hot{background:#111;color:#fff;font-weight:700}
+  /* ghost */
+  #ghost{position:absolute;width:64px;height:84px;border-radius:12px;background:linear-gradient(180deg,#f3e4cf 0 58%,#c99b6a 58%);border:3px solid #fff;box-shadow:0 10px 24px rgba(0,0,0,.35);z-index:9;pointer-events:none;opacity:0;transform:translate(-50%,-110%) scale(.9)}
+  #ghost.on{opacity:1}
+  /* toast */
+  #toast{position:absolute;left:16px;right:16px;bottom:16px;background:#111;color:#fff;border-radius:16px;padding:13px 16px;display:none;align-items:center;gap:10px;z-index:10;font-size:14.5px}
+  #toast.show{display:flex}
+  #toast span{flex:1}
+  #undoBtn{background:none;border:none;color:#fff;font-weight:800;font-size:14.5px;cursor:pointer;text-decoration:underline}
+  .hint{margin-top:14px;font-size:13.5px;color:#444;text-align:center;width:390px;max-width:94vw;line-height:1.45}
+  #resetBtn{margin-top:10px;background:#111;color:#fff;border:none;padding:9px 18px;border-radius:20px;font-size:14px;cursor:pointer}
+  @media (prefers-reduced-motion: reduce){
+    #tray{transition:none}.board{transition:none}#saveBtn:active{transform:none}
+  }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <header><div class="logo">P</div><div class="search">Search ideas</div><div class="bell">&#128276;</div></header>
+  <div class="tabs"><b>For you</b><span>Today</span><span>Ideas</span><span>Shopping</span></div>
+
+  <div class="feed">
+    <div class="pin" id="pin">
+      <div class="art">
+        <div class="cab a"></div><div class="cab b"></div><div class="cab c"></div>
+        <div class="jar a"></div><div class="jar b"></div><div class="jar c"></div>
+        <div class="plant"></div><div class="shelf"></div><div class="counter"></div>
+        <div class="stool a"></div><div class="stool b"></div>
+        <button id="saveBtn" aria-label="Save pin">Save</button>
+      </div>
+      <div class="pinmeta">
+        <div class="t">
+          <h1>Small kitchen, tall cabinets, zero wasted corners</h1>
+          <p>14 storage ideas that fit a rental</p>
+          <div class="who"><div class="avatar">N</div> Nook &amp; Nest · 12.4k saves</div>
+        </div>
+      </div>
+    </div>
+    <div class="below"><div class="mini a"></div><div class="mini b"></div></div>
+
+    <div id="ghost"></div>
+
+    <div id="tray" aria-hidden="true">
+      <div id="previewLine">Slide to a board</div>
+      <div id="previewSub">Release on a board to save there</div>
+      <div id="boards"></div>
+      <div id="cancelZone">Slide here to cancel</div>
+    </div>
+
+    <div id="toast"><span id="toastText"></span><button id="undoBtn">Undo</button></div>
+  </div>
+</div>
+<p class="hint">Hold <b>Save</b> and slide down to a board. Release to save there.<br>Slide to the cancel strip, or let go early, and nothing is saved.</p>
+<button id="resetBtn">Reset / replay</button>
+
+<script>
+(function(){
+  var boards=[
+    {name:"Quick saves", count:48, cls:"c1"},
+    {name:"Kitchen ideas", count:23, cls:"c2"},
+    {name:"Small spaces", count:11, cls:"c3"},
+    {name:"Dream home", count:36, cls:"c4"}
+  ];
+  var tray=document.getElementById('tray'), boardsEl=document.getElementById('boards'),
+      preview=document.getElementById('previewLine'), sub=document.getElementById('previewSub'),
+      cancelZone=document.getElementById('cancelZone'), ghost=document.getElementById('ghost'),
+      saveBtn=document.getElementById('saveBtn'), phone=document.getElementById('phone'),
+      toast=document.getElementById('toast'), toastText=document.getElementById('toastText');
+  var boardEls=[], dragging=false, moved=false, hot=-1, overCancel=false, savedBoard=-1, startY=0, toastTimer=null;
+
+  boards.forEach(function(b,i){
+    var d=document.createElement('div'); d.className='board'; d.dataset.i=i;
+    d.innerHTML='<div class="cover '+b.cls+'"></div><div class="nm">'+b.name+'</div><div class="ct">'+b.count+' Pins</div>';
+    d.addEventListener('click',function(){ if(!dragging && tray.classList.contains('open')) commit(i); });
+    boardsEl.appendChild(d); boardEls.push(d);
+  });
+
+  function setHot(i, cancel){
+    hot=i; overCancel=cancel;
+    boardEls.forEach(function(el,j){ el.classList.toggle('hot', j===i); });
+    cancelZone.classList.toggle('hot', !!cancel);
+    if(cancel){ preview.textContent='Release to cancel'; sub.textContent='The Pin stays unsaved'; }
+    else if(i>=0){ preview.textContent='Save to '+boards[i].name; sub.textContent='Release to save · '+(boards[i].count+1)+' Pins'; }
+    else { preview.textContent='Slide to a board'; sub.textContent='Release on a board to save there'; }
+  }
+  function openTray(){ tray.classList.add('open'); tray.setAttribute('aria-hidden','false'); setHot(-1,false); }
+  function closeTray(){ tray.classList.remove('open'); tray.setAttribute('aria-hidden','true'); ghost.classList.remove('on'); setHot(-1,false); }
+
+  function commit(i){
+    savedBoard=i; closeTray();
+    saveBtn.textContent='Saved'; saveBtn.classList.add('saved');
+    toastText.textContent='Saved to '+boards[i].name;
+    toast.classList.add('show');
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){toast.classList.remove('show');},5000);
+  }
+  function unsave(){
+    savedBoard=-1; saveBtn.textContent='Save'; saveBtn.classList.remove('saved');
+    toast.classList.remove('show');
+  }
+  document.getElementById('undoBtn').addEventListener('click', unsave);
+  document.getElementById('resetBtn').addEventListener('click', function(){ unsave(); closeTray(); dragging=false; });
+
+  function pointInfo(e){
+    var r=phone.getBoundingClientRect();
+    return {x:e.clientX-r.left, y:e.clientY-r.top, cx:e.clientX, cy:e.clientY};
+  }
+  function targetAt(cx,cy){
+    var cancelR=cancelZone.getBoundingClientRect();
+    if(cy>=cancelR.top && cy<=cancelR.bottom && cx>=cancelR.left && cx<=cancelR.right) return {cancel:true,i:-1};
+    for(var i=0;i<boardEls.length;i++){
+      var b=boardEls[i].getBoundingClientRect();
+      // generous vertical band: the whole tray strip counts, x decides the board
+      if(cx>=b.left-4 && cx<=b.right+4 && cy>=b.top-26) return {cancel:false,i:i};
+    }
+    return {cancel:false,i:-1};
+  }
+
+  saveBtn.addEventListener('pointerdown', function(e){
+    if(savedBoard>=0) return;
+    e.preventDefault(); saveBtn.setPointerCapture(e.pointerId);
+    dragging=true; moved=false; startY=e.clientY;
+    openTray();
+    var p=pointInfo(e); ghost.style.left=p.x+'px'; ghost.style.top=p.y+'px'; ghost.classList.add('on');
+  });
+  saveBtn.addEventListener('pointermove', function(e){
+    if(!dragging) return;
+    if(Math.abs(e.clientY-startY)>8) moved=true;
+    var p=pointInfo(e); ghost.style.left=p.x+'px'; ghost.style.top=p.y+'px';
+    var t=targetAt(e.clientX,e.clientY); setHot(t.i, t.cancel);
+  });
+  function endDrag(commitIt){
+    if(!dragging) return; dragging=false;
+    if(commitIt && moved && !overCancel && hot>=0){ commit(hot); return; }
+    if(overCancel){ closeTray(); return; }
+    if(!moved){ /* plain tap: leave the tray open for a tap on a board */ ghost.classList.remove('on'); return; }
+    closeTray(); /* released in empty space: spring back, nothing saved */
+  }
+  saveBtn.addEventListener('pointerup', function(){ endDrag(true); });
+  saveBtn.addEventListener('pointercancel', function(){ endDrag(false); });
+  // tapping the pin area outside the tray dismisses an open tray left by a tap
+  document.getElementById('pin').addEventListener('pointerdown', function(e){
+    if(e.target!==saveBtn && tray.classList.contains('open') && !dragging) closeTray();
+  });
+})();
+</script>
+</body>
+</html>
