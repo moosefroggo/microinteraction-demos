@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safari — Open link in a new tab</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{--blue:#0071e3;--link:#0066cc;--ink:#1d1d1f;--mut:#6e6e73;--bar:#f2f2f7;--line:#d9d9de}
+  body{background:#e9e9ee;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;align-items:center;padding:22px 12px 30px;color:var(--ink)}
+  .hint{font-size:13px;color:#55555c;margin-bottom:12px;text-align:center;transition:opacity .3s}
+  .hint.done{opacity:0}
+  .phone{width:390px;max-width:96vw;height:760px;background:#fff;border-radius:44px;overflow:hidden;position:relative;box-shadow:0 18px 50px rgba(0,0,0,.22),0 0 0 10px #111; display:flex;flex-direction:column}
+  /* status bar */
+  .status{display:flex;justify-content:space-between;align-items:center;padding:14px 26px 6px;font-size:14px;font-weight:600}
+  .status .icons{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--ink)}
+  .notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:110px;height:26px;background:#111;border-radius:20px}
+  /* article */
+  .page{flex:1;overflow:hidden;padding:10px 22px 12px;position:relative}
+  .kicker{font-size:11px;font-weight:700;letter-spacing:.08em;color:#b02828;text-transform:uppercase;margin:8px 0 8px}
+  h1{font-size:27px;line-height:1.15;font-weight:800;letter-spacing:-.01em;margin-bottom:10px}
+  .byline{font-size:13px;color:var(--mut);margin-bottom:14px}
+  .hero{height:150px;border-radius:12px;background:linear-gradient(135deg,#2b4a67,#7aa5c4 55%,#d9e6ef);position:relative;margin-bottom:14px;overflow:hidden}
+  .hero::after{content:"";position:absolute;inset:auto -20px -55px -20px;height:110px;background:rgba(255,255,255,.28);border-radius:50%}
+  p.body{font-size:16.5px;line-height:1.55;color:#222226;margin-bottom:13px}
+  a.lnk{color:var(--link);text-decoration:none;border-bottom:1px solid rgba(0,102,204,.35);cursor:grab;touch-action:none;position:relative;padding:2px 1px;border-radius:4px}
+  a.lnk.grabbed{background:rgba(0,113,227,.12)}
+  a.lnk.opened{color:#248a3d;border-bottom-color:rgba(36,138,61,.4)}
+  .caption{font-size:12.5px;color:var(--mut);line-height:1.45;margin-top:-6px;margin-bottom:12px}
+  /* peeled card */
+  #card{position:absolute;left:22px;width:300px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.22);padding:12px 14px;opacity:0;pointer-events:none;z-index:30;will-change:transform,opacity}
+  #card .t{font-size:14.5px;font-weight:700;line-height:1.3;margin-bottom:3px}
+  #card .u{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #card .thumb{height:52px;border-radius:8px;background:linear-gradient(120deg,#33475f,#8db1cc);margin-bottom:9px}
+  /* dock / tab bar */
+  .dockhint{position:absolute;left:50%;transform:translateX(-50%);bottom:96px;background:rgba(20,20,22,.88);color:#fff;font-size:12.5px;padding:7px 13px;border-radius:999px;opacity:0;transition:opacity .18s;z-index:25;pointer-events:none;white-space:nowrap}
+  .dockhint.on{opacity:1}
+  .toolbar{background:rgba(242,242,247,.96);border-top:1px solid var(--line);padding:10px 14px 20px;z-index:20}
+  .urlbar{display:flex;align-items:center;gap:8px;background:#e3e3e8;border-radius:12px;padding:9px 12px;font-size:14px;color:#3a3a3c;margin-bottom:10px;transition:box-shadow .15s,background .15s}
+  .urlbar.hot{background:#d7e9fb;box-shadow:0 0 0 2px var(--blue) inset}
+  .urlbar .lock{font-size:11px}
+  .urlbar .dom{font-weight:500}
+  .urlbar .reload{margin-left:auto;color:var(--mut);font-size:14px}
+  .tabrow{display:flex;align-items:center;justify-content:space-between;padding:0 6px}
+  .tbtn{font-size:20px;color:var(--blue);background:none;border:none;cursor:pointer;padding:6px 8px;line-height:1}
+  .tbtn.dim{color:#aeaeb2}
+  .tabsbtn{position:relative;font-size:19px;color:var(--blue);background:none;border:none;cursor:pointer;padding:6px 8px;line-height:1}
+  #count{position:absolute;top:0;right:2px;background:var(--blue);color:#fff;font-size:10px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+  #newtab{position:absolute;right:64px;bottom:86px;width:150px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.18);padding:8px 10px;font-size:12px;font-weight:600;opacity:0;transform:translateY(6px);pointer-events:none;z-index:26}
+  #newtab.show{opacity:1;transform:none;pointer-events:auto;cursor:pointer}
+  #newtab small{display:block;font-weight:400;color:var(--mut);font-size:11px;margin-top:2px}
+  .controls{display:flex;gap:10px;margin-top:14px;align-items:center}
+  button.reset{font-family:inherit;font-size:13px;font-weight:600;color:var(--blue);background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}
+  .state{font-size:12.5px;color:#6e6e73}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+  <div class="hint" id="hint">Drag the blue link down to the address bar</div>
+
+  <div class="phone" id="phone">
+    <div class="notch"></div>
+    <div class="status"><span>2:58</span><span class="icons"><span>5G</span><span>▰▰▰▱</span><span>▭</span></span></div>
+
+    <div class="page" id="page">
+      <div class="kicker">Design</div>
+      <h1>The quiet comeback of the one-handed phone</h1>
+      <div class="byline">By Lena Ortiz · Dec 29, 2026 · 6 min read</div>
+      <div class="hero"></div>
+      <p class="body">For a decade, phones only got bigger. Then, almost without announcement, the small phones started selling again — not as nostalgia, but because people were tired of shifting a slab around in one hand just to reach the top of the screen.</p>
+      <p class="body">The turning point, several designers argue, was <a class="lnk" id="link" href="#">the study of thumb reach on large displays</a>, which mapped how far people will actually stretch before they simply give up on a control.</p>
+      <p class="caption">In the study, controls placed in the top third of a 6.7-inch display were abandoned nearly twice as often as the same controls placed within thumb reach.</p>
+      <p class="body">Makers responded by moving the important things down: search fields, tab bars, and the actions people use every few minutes rather than every few days.</p>
+      <p class="body">Whether the big phones shrink or not, the lesson seems settled. The best interface is the one your thumb can already reach.</p>
+
+      <div id="card" aria-hidden="true">
+        <div class="thumb"></div>
+        <div class="t">Thumb Reach on Large Displays — Full Study</div>
+        <div class="u">journal.example / research / thumb-reach</div>
+      </div>
+    </div>
+
+    <div class="dockhint" id="dockhint">Release to open in a new tab</div>
+    <div id="newtab">Thumb Reach — Full Study<small>Tap to close this tab</small></div>
+
+    <div class="toolbar">
+      <div class="urlbar" id="urlbar"><span class="lock">🔒</span><span class="dom">magazine.example</span><span class="reload">↻</span></div>
+      <div class="tabrow">
+        <button class="tbtn dim" aria-label="Back">‹</button>
+        <button class="tbtn dim" aria-label="Forward">›</button>
+        <button class="tbtn" aria-label="Share">↑⎙</button>
+        <button class="tbtn" aria-label="Bookmarks">📖</button>
+        <button class="tabsbtn" id="tabsbtn" aria-label="Tabs">▢<span id="count">3</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="reset" id="reset">↺ Reset</button>
+    <span class="state" id="state">Still reading · 3 tabs open</span>
+  </div>
+
+<script>
+(function(){
+  const link=document.getElementById('link');
+  const card=document.getElementById('card');
+  const page=document.getElementById('page');
+  const urlbar=document.getElementById('urlbar');
+  const dockhint=document.getElementById('dockhint');
+  const count=document.getElementById('count');
+  const state=document.getElementById('state');
+  const hint=document.getElementById('hint');
+  const newtab=document.getElementById('newtab');
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let dragging=false,startY=0,startX=0,dy=0,committed=false,opened=false,cardTop=0;
+  const THRESH=150;
+
+  function reset(){
+    dragging=false;dy=0;opened=false;committed=false;
+    card.style.opacity=0;card.style.transform='';
+    urlbar.classList.remove('hot');dockhint.classList.remove('on');
+    link.classList.remove('grabbed','opened');
+    count.textContent='3';newtab.classList.remove('show');
+    state.textContent='Still reading · 3 tabs open';
+    hint.classList.remove('done');
+  }
+  document.getElementById('reset').addEventListener('click',reset);
+  newtab.addEventListener('click',()=>{ if(opened) reset(); });
+
+  link.addEventListener('click',e=>e.preventDefault());
+
+  link.addEventListener('pointerdown',e=>{
+    if(opened) return;
+    e.preventDefault();
+    dragging=true;startY=e.clientY;startX=e.clientX;dy=0;
+    link.setPointerCapture(e.pointerId);
+    link.classList.add('grabbed');
+    const pr=page.getBoundingClientRect(), lr=link.getBoundingClientRect();
+    cardTop=lr.top-pr.top+8;
+    card.style.top=cardTop+'px';
+    card.style.opacity=0;
+  });
+
+  link.addEventListener('pointermove',e=>{
+    if(!dragging) return;
+    dy=Math.max(0,e.clientY-startY);
+    const dx=e.clientX-startX;
+    const p=Math.min(1,dy/THRESH);
+    // Contact is not commitment: card only peels as you pull, and fades in with pull distance.
+    card.style.opacity=p<0.08?0:(0.35+0.65*p);
+    const tilt=reduced?0:(-3+3*p);
+    const scale=reduced?1:(0.92+0.08*p);
+    card.style.transform='translate('+ (reduced?0:dx*0.18) +'px,'+ dy*0.72 +'px) rotate('+tilt+'deg) scale('+scale+')';
+    const hot=dy>=THRESH;
+    urlbar.classList.toggle('hot',hot);
+    dockhint.classList.toggle('on',hot);
+    dockhint.textContent=hot?'Release to open in a new tab':'Keep pulling to the address bar';
+    if(hot) dockhint.classList.add('on'); else if(dy>40) dockhint.classList.add('on'); else dockhint.classList.remove('on');
+    state.textContent=hot?'Release to open it in the background':'Pulling… let go now and nothing happens';
+  });
+
+  function end(e){
+    if(!dragging) return;
+    dragging=false;link.classList.remove('grabbed');
+    if(dy>=THRESH && !opened){
+      commit();
+    }else{
+      // Spring / snap back to the link — cancel is just letting go early or dragging back up.
+      if(reduced){card.style.opacity=0;card.style.transform='';}
+      else{
+        card.style.transition='transform .28s cubic-bezier(.2,.9,.3,1.2),opacity .22s';
+        card.style.transform='translate(0,0) scale(.92)';card.style.opacity=0;
+        setTimeout(()=>{card.style.transition='';card.style.transform='';},300);
+      }
+      urlbar.classList.remove('hot');dockhint.classList.remove('on');
+      if(!opened) state.textContent='Still reading · 3 tabs open';
+    }
+    dy=0;
+  }
+  link.addEventListener('pointerup',end);
+  link.addEventListener('pointercancel',end);
+
+  function commit(){
+    opened=true;committed=true;
+    const pr=page.getBoundingClientRect();
+    const targetY=pr.height-40;
+    if(reduced){
+      card.style.opacity=0;
+    }else{
+      card.style.transition='transform .32s cubic-bezier(.3,.7,.3,1),opacity .3s';
+      card.style.transform='translate(60px,'+(targetY-cardTop)+'px) scale(.32)';
+      card.style.opacity=0;
+      setTimeout(()=>{card.style.transition='';card.style.transform='';},340);
+    }
+    urlbar.classList.remove('hot');dockhint.classList.remove('on');
+    count.textContent='4';
+    link.classList.add('opened');
+    state.textContent='Opened in a new tab · you never left this page';
+    hint.classList.add('done');
+    setTimeout(()=>newtab.classList.add('show'),reduced?0:300);
+    setTimeout(()=>newtab.classList.remove('show'),6000);
+  }
+})();
+</script>
+</body>
+</html>

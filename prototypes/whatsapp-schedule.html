@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatsApp — Schedule a message</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --wa-green:#25d366; --wa-green-dark:#008069;
+  --chat-bg:#ede8e0; --out:#d9fdd3; --ink:#111b21; --muted:#667781; --faint:#8696a0;
+  --tick:#53bdeb; --glass:rgba(255,255,255,.74);
+}
+html,body{height:100%}
+body{background:#e8e8ea;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:28px 18px}
+.stage{display:flex;flex-direction:column;align-items:center}
+/* ---------- iPhone device body ---------- */
+.device{position:relative;width:412px;max-width:98vw;padding:11px;border-radius:56px;background:linear-gradient(155deg,#5c5c61 0%,#343438 38%,#17171a 78%,#28282c 100%);box-shadow:0 34px 90px rgba(0,0,0,.35),0 6px 24px rgba(0,0,0,.25),inset 0 1px 1px rgba(255,255,255,.45),inset 0 -1px 2px rgba(0,0,0,.65)}
+.hwbtn{position:absolute;width:3.5px;border-radius:3px;z-index:0}
+.hwbtn.left{left:-2.5px;background:linear-gradient(90deg,#45454a,#17171a)}
+.hwbtn.right{right:-2.5px;background:linear-gradient(270deg,#45454a,#17171a)}
+.btn-action{top:158px;height:30px}
+.btn-volup{top:208px;height:56px}
+.btn-voldown{top:272px;height:56px}
+.btn-power{top:222px;height:92px}
+.phone{width:390px;background-color:var(--chat-bg);color:var(--ink);border-radius:45px;overflow:hidden;box-shadow:0 0 0 3px #000;display:flex;flex-direction:column;height:844px;position:relative;z-index:1}
+.doodles{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+/* ---------- status bar (over wallpaper) ---------- */
+.statusbar{flex:none;height:54px;display:flex;align-items:center;padding:6px 28px 0 30px;font-size:15px;font-weight:600;color:#111b21;position:relative;z-index:4}
+.statusbar .sic{margin-left:auto;display:flex;align-items:center;gap:6px;color:#111b21}
+.island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:122px;height:34px;border-radius:20px;background:#000;display:flex;align-items:center;justify-content:flex-end;padding-right:11px;z-index:5}
+.island .cam{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 38% 38%,#33507e 0%,#101c33 45%,#000 78%);box-shadow:inset 0 0 2px rgba(90,140,220,.55)}
+/* ---------- header: floating glass capsules ---------- */
+.header{flex:none;display:flex;align-items:center;gap:8px;padding:2px 10px 6px;position:relative;z-index:5}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);box-shadow:0 1px 5px rgba(11,20,26,.16),inset 0 0 0 .5px rgba(255,255,255,.65)}
+.backBtn{width:40px;height:40px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;color:#111b21;flex:none}
+.backBtn:active{background:rgba(255,255,255,.95)}
+.idCapsule{flex:1;min-width:0;display:flex;align-items:center;gap:9px;border-radius:999px;padding:4px 16px 4px 5px;cursor:pointer;margin-right:auto;max-width:fit-content}
+.avatar{width:32px;height:32px;border-radius:50%;flex:none;overflow:hidden;background:#c7d3d9}
+.avatar svg{display:block}
+.who{min-width:0}
+.who b{display:block;font-size:16px;font-weight:600;line-height:1.18;color:#111b21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who small{display:block;font-size:12.5px;color:#667781;line-height:1.2;white-space:nowrap}
+.callCapsule{display:flex;align-items:center;gap:2px;border-radius:999px;padding:3px 8px;margin-left:auto}
+.hicon{background:none;border:0;cursor:pointer;display:grid;place-items:center;width:38px;height:34px;border-radius:50%;color:#111b21}
+.hicon:active{background:rgba(11,20,26,.07)}
+/* ---------- chat ---------- */
+.chat{flex:1;overflow-y:auto;padding:6px 12px 128px;position:relative;z-index:1}
+.day{display:flex;justify-content:center;margin:8px 0 10px}
+.day span{background:#fff;color:#3b4a54;font-size:12.5px;font-weight:500;padding:5px 12px;border-radius:10px;box-shadow:0 1px 1px rgba(11,20,26,.13)}
+.e2e{display:flex;justify-content:center;margin:0 0 12px}
+.e2e .pill{background:#fdf3c6;color:#3b4a54;font-size:13px;line-height:1.38;text-align:center;padding:8px 12px;border-radius:12px;box-shadow:0 1px 1px rgba(11,20,26,.1);max-width:88%;display:flex;flex-direction:column;align-items:center}
+.e2e .lock{display:inline-block;vertical-align:-1.5px;margin-right:3px}
+.e2e .more{display:block;font-weight:600;margin-top:1px}
+.row{display:flex;margin:2.5px 0}
+.row.me{justify-content:flex-end}
+.bubble{max-width:78%;padding:6px 8px 6px 10px;border-radius:16px;font-size:16.5px;line-height:21px;color:#111b21;box-shadow:0 1px 1px rgba(11,20,26,.13);position:relative;word-wrap:break-word}
+.row.them .bubble{background:#fff;border-top-left-radius:3px;margin-left:7px}
+.row.them .bubble::before{content:"";position:absolute;top:0;left:-7px;border:3.5px solid transparent;border-top-color:#fff;border-right-color:#fff}
+.row.me .bubble{background:var(--out);border-top-right-radius:3px;margin-right:7px}
+.row.me .bubble::after{content:"";position:absolute;top:0;right:-7px;border:3.5px solid transparent;border-top-color:var(--out);border-left-color:var(--out)}
+.meta{float:right;display:inline-flex;align-items:center;gap:3px;margin:12px 0 0 10px;font-size:11px;color:rgba(17,27,33,.55);line-height:1;transform:translateY(3px)}
+.meta svg{flex:none}
+/* preview bubble while dragging */
+.previewRow{display:none;justify-content:flex-end;margin:2.5px 0}
+.previewRow.show{display:flex}
+.previewBubble{max-width:78%;padding:6px 8px 6px 10px;border-radius:16px;border-top-right-radius:3px;font-size:16.5px;line-height:21px;background:rgba(217,253,211,.55);border:1.5px dashed var(--wa-green-dark);color:#3b4a54;box-shadow:0 1px 1px rgba(11,20,26,.13);position:relative;margin-right:7px;transition:transform .08s linear}
+.previewMeta{display:block;text-align:right;font-size:11.5px;color:var(--wa-green-dark);font-weight:600;margin-top:3px}
+/* scheduled bubble after commit */
+.scheduledBubble{cursor:pointer}
+.row.me .scheduledBubbleInner{background:#f0f2f5;color:#3b4a54;border:1.5px dashed #8696a0}
+.row.me .scheduledBubbleInner::after{border-top-color:#f0f2f5;border-left-color:#f0f2f5}
+.schedMeta{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:11.5px;color:#54656f;margin-top:4px;text-align:right}
+.sentNote{text-align:center;font-size:13px;line-height:1.4;color:#3b4a54;background:#fff;border-radius:12px;padding:8px 12px;margin:12px auto;max-width:88%;display:none;box-shadow:0 1px 1px rgba(11,20,26,.12)}
+.sentNote.show{display:block}
+.sentNote button{background:none;border:0;color:var(--wa-green-dark);font-weight:700;cursor:pointer;font-size:13px;font-family:inherit;padding:0}
+/* ---------- composer: floating over wallpaper ---------- */
+.composerWrap{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:0 8px 24px}
+.composer{display:flex;align-items:flex-end;gap:7px}
+.plusBtn{width:42px;height:42px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;color:#111b21;flex:none;margin-bottom:3px}
+.plusBtn:active{background:rgba(255,255,255,.95)}
+.fieldPill{flex:1;min-width:0;background:rgba(255,255,255,.97);border-radius:24px;display:flex;align-items:flex-end;padding:4px 4px 4px 14px;box-shadow:0 1px 3px rgba(11,20,26,.18);min-height:48px}
+#msgInput{flex:1;border:0;outline:0;font-size:16.5px;font-family:inherit;color:#111b21;background:transparent;padding:9px 2px 10px;min-width:0;resize:none;line-height:21px;max-height:110px}
+#msgInput::placeholder{color:#8696a0}
+.fieldPill .picon{background:none;border:0;cursor:pointer;display:grid;place-items:center;width:36px;height:38px;color:#54656f;flex:none;border-radius:50%}
+.fieldPill .picon:active{background:rgba(11,20,26,.06)}
+.cameraBtn{background:none;border:0;cursor:pointer;display:grid;place-items:center;width:38px;height:42px;color:#111b21;flex:none;margin-bottom:3px;border-radius:50%}
+.cameraBtn:active{background:rgba(255,255,255,.5)}
+.sendBtn{width:42px;height:42px;border-radius:50%;background:var(--wa-green);border:0;display:grid;place-items:center;cursor:grab;flex:none;box-shadow:0 1px 4px rgba(11,20,26,.28);touch-action:none;user-select:none;-webkit-user-select:none;position:relative;z-index:7;transition:transform .12s;margin-bottom:3px}
+.sendBtn:active{cursor:grabbing}
+.sendBtn.contact{transform:scale(1.14)}
+.sendBtn:focus-visible{outline:3px solid var(--wa-green-dark);outline-offset:2px}
+.sendBtn span{display:grid;place-items:center;pointer-events:none}
+.sendBtn .plane{margin-left:2px}
+.homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#111b21;z-index:6}
+/* time ribbon */
+.ribbon{position:absolute;right:8px;bottom:calc(100% - 6px);width:212px;display:none;flex-direction:column-reverse;gap:7px;z-index:7}
+.ribbon.show{display:flex}
+.slot{background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1.5px solid rgba(255,255,255,.9);color:#111b21;border-radius:14px;padding:11px 13px;font-size:15px;text-align:left;cursor:pointer;box-shadow:0 4px 16px rgba(11,20,26,.18);display:flex;justify-content:space-between;align-items:center;gap:8px;transition:transform .1s,background .1s,border-color .1s;font-family:inherit}
+.slot small{color:#667781;font-size:12.5px;white-space:nowrap}
+.slot.active{background:var(--wa-green);color:#fff;border-color:var(--wa-green);transform:scale(1.04) translateX(-6px)}
+.slot.active small{color:rgba(255,255,255,.88)}
+.cancelZone{position:absolute;left:10px;bottom:calc(100% + 128px);background:rgba(255,255,255,.95);border:1.5px dashed #ea0038;color:#ea0038;border-radius:99px;padding:7px 11px;font-size:12px;font-weight:600;display:none;z-index:7;box-shadow:0 4px 14px rgba(11,20,26,.15)}
+.cancelZone.show{display:block}
+.cancelZone.hot{background:#ea0038;color:#fff}
+/* ---------- study chrome (outside the screen) ---------- */
+.studybar{width:412px;max-width:96vw;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 4px 0}
+.studybar .hints{min-width:0}
+.studybar .static{font-size:12.5px;color:#6e6e73;line-height:1.45}
+.studybar .dyn{font-size:12.5px;color:#1d1d1f;line-height:1.45;margin-top:3px;min-height:18px}
+.reset{background:var(--wa-green-dark);color:#fff;border:0;padding:8px 14px;border-radius:99px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit;display:inline-flex;align-items:center;gap:5px;flex:none}
+.reset:active{background:#075e54}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage">
+<div class="device">
+  <span class="hwbtn left btn-action" aria-hidden="true"></span>
+  <span class="hwbtn left btn-volup" aria-hidden="true"></span>
+  <span class="hwbtn left btn-voldown" aria-hidden="true"></span>
+  <span class="hwbtn right btn-power" aria-hidden="true"></span>
+<div class="phone" id="phone">
+  <svg class="doodles" aria-hidden="true"><defs><pattern id="doodle" width="340" height="340" patternUnits="userSpaceOnUse">
+    <g fill="none" stroke="#ddd2bd" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity=".55">
+      <path d="M30 22l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L30 35.4l-5.3 2.7 1.1-5.8-4.3-4.1 5.9-.8z" transform="rotate(-10 30 30)"/>
+      <circle cx="86" cy="30" r="7"/><path d="M86 16v-6M75 30H68M97 30h-6M79 20l-4-4M93 20l4-4"/>
+      <path d="M150 14c4 6 4 12 0 18-6-2-9-5-9-9s3-7 9-9z"/><path d="M141 32c4 2 8 2 12-1"/>
+      <rect x="196" y="16" width="20" height="15" rx="3"/><circle cx="206" cy="23.5" r="4.5"/><path d="M201 16l3-4h8l3 4"/>
+      <path d="M262 30c-6-7-18-3-16 6 1.2 5.4 7 6.4 14 9 7-2.6 12.8-3.6 14-9 2-9-10-13-12-6z" transform="scale(.82) translate(52,-2)"/>
+      <path d="M312 14v20M304 26c0 6 16 6 16 0"/>
+      <g transform="rotate(8 42 84)"><path d="M24 84c8-9 20-9 26 0-6 9-18 9-26 0z"/><circle cx="37" cy="84" r="3.2"/><path d="M50 84l10-4M50 84l10 5"/></g>
+      <path d="M96 74l14 20M110 74L96 94M89 84h28" stroke-width="1.2"/>
+      <circle cx="160" cy="84" r="11"/><circle cx="160" cy="84" r="4.5"/><path d="M160 73v-6M160 101v-6M149 84h-6M177 84h-6"/>
+      <path d="M214 96V76a6 6 0 0 1 12 0v20"/><path d="M214 88h12"/>
+      <path d="M268 74c3 8 3 14 0 22M268 74c8 2 12 8 12 14M268 74c-8 2-12 8-12 14M262 96h12"/>
+      <path d="M306 96a10 10 0 1 1 8-16 12 12 0 1 0 4 14" transform="translate(2,0)"/>
+      <path d="M28 150c0-8 6-13 13-13 5 0 8 2 10 5 5-1 9 2 9 7 0 6-5 9-11 9H36c-5 0-8-3-8-8z"/>
+      <rect x="84" y="140" width="17" height="22" rx="3"/><path d="M88 140v-4h9v4M88 156h9"/>
+      <path d="M146 162l6-24 6 24M149 154h6" />
+      <circle cx="208" cy="150" r="10"/><path d="M208 143v7l5 3"/>
+      <path d="M252 138l18 10-18 10 4-10z"/><path d="M256 148l14 0" stroke-width="1.2"/>
+      <path d="M306 140c5 4 5 10 0 14-5-4-12-4-16 1 3-7 9-13 16-15z"/><circle cx="300" cy="146" r="1.4" fill="#d9cfba"/>
+      <path d="M22 216h24M28 216v-8a8 8 0 0 1 16 0v8M24 224h20"/>
+      <path d="M84 206c6 0 10 4 10 10l-4 12H78l-4-12c0-6 4-10 10-10z"/><path d="M84 206v-6M78 200c2 2 4 2 6 0M90 200c-2 2-4 2-6 0"/>
+      <path d="M150 232l-8-22 10 6 8-10 2 12 8-6-6 20z" transform="rotate(-7 156 219)"/>
+      <circle cx="212" cy="218" r="9"/><path d="M212 209v-5M203 218h-5M221 218h5M206 212l-4-4M218 212l4-4"/>
+      <path d="M262 210a8 8 0 1 1 10 12 10 10 0 1 0-10-12z"/>
+      <path d="M312 206v26M304 218c6-2 10-6 10-12M320 224c-4-4-8-5-8-5" />
+      <path d="M30 282l4-14 4 14M24 282h20M27 274h8" />
+      <circle cx="88" cy="282" r="12"/><path d="M80 282c3-3 5-3 8 0s5 3 8 0"/>
+      <path d="M146 268c8 0 13 5 13 12 0 8-6 12-13 16-7-4-13-8-13-16 0-7 5-12 13-12z"/><path d="M146 268v-6"/>
+      <g transform="rotate(6 208 278)"><rect x="196" y="270" width="24" height="17" rx="2"/><path d="M196 274l12 8 12-8"/></g>
+      <path d="M258 296V272M250 280c0-6 16-6 16 0M252 296h12"/>
+      <path d="M300 272a11 11 0 0 1 22 0z"/><path d="M311 283v8a5 5 0 0 1-5 5"/>
+      <path d="M118 44c2 5 8 5 10 0M113 52c4 3 10 3 14 0" stroke-width="1.2"/>
+      <path d="M52 130l3 6M62 128l-2 6M40 132l5 4" stroke-width="1.2"/>
+      <path d="M176 44l2.2 4.4 4.8.7-3.5 3.4.9 4.8L176 55l-4.4 2.3.9-4.8-3.5-3.4 4.8-.7z" transform="rotate(14 176 50)"/>
+      <circle cx="238" cy="52" r="2.2"/><circle cx="330" cy="120" r="2.2"/><circle cx="58" cy="196" r="2.2"/><circle cx="238" cy="262" r="2.2"/>
+      <path d="M120 108c3-3 6-3 9 0s6 3 9 0" transform="rotate(-8 129 108)"/>
+      <path d="M286 178c3-3 6-3 9 0s6 3 9 0" transform="rotate(10 295 178)"/>
+      <path d="M64 316h14M71 309v14" transform="rotate(12 71 316)"/>
+      <path d="M180 316c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0" />
+      <path d="M322 300l2 4.2 4.6.6-3.3 3.2.8 4.6-4.1-2.2-4.1 2.2.8-4.6-3.3-3.2 4.6-.6z" transform="rotate(-12 322 306)"/>
+      <path d="M16 250c4 1 6 4 6 8M22 244c5 2 8 6 8 12" transform="rotate(24 23 252)"/>
+      <path d="M236 108a7 7 0 1 1 9 9" transform="rotate(30 240 112)"/>
+      <path d="M128 200l12-4-4 12-3-5z" transform="rotate(18 134 202)"/>
+    </g></pattern></defs><rect width="100%" height="100%" fill="url(#doodle)"/></svg>
+
+  <div class="statusbar" aria-hidden="true"><span>5:45</span>
+    <span class="island"><span class="cam"></span></span>
+    <span class="sic">
+      <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 24 18" fill="currentColor"><path d="M12 13.6a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2zM12 8.2c2.3 0 4.5.9 6.1 2.5l-2 2A6.4 6.4 0 0 0 12 11c-1.5 0-3 .6-4.1 1.7l-2-2A8.6 8.6 0 0 1 12 8.2zM12 2.8c3.6 0 7 1.4 9.5 4l-2 2A10.6 10.6 0 0 0 12 5.6c-2.8 0-5.4 1.1-7.5 3.2l-2-2c2.5-2.6 5.9-4 9.5-4z"/></svg>
+      <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.5" y="0.5" width="20" height="11" rx="3" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="15" height="8" rx="1.5" fill="currentColor"/><path d="M23 4v4a2.2 2.2 0 0 0 0-4z" fill="currentColor" opacity=".5"/></svg>
+    </span>
+  </div>
+
+  <div class="header">
+    <button class="backBtn glass" id="backBtn" aria-label="Back">
+      <svg width="12" height="21" viewBox="0 0 12 21" fill="none"><path d="M10 2 2.5 10.5 10 19" stroke="#111b21" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="idCapsule glass" id="whoBox">
+      <span class="avatar" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 38 38"><rect width="38" height="38" fill="#c2d2da"/><circle cx="19" cy="14.5" r="6.5" fill="#f2f6f8"/><path d="M4.5 38c1.6-7.4 7.4-11 14.5-11s12.9 3.6 14.5 11z" fill="#f2f6f8"/></svg></span>
+      <span class="who"><b>Daniel Reyes</b><small id="presence">online</small></span>
+    </div>
+    <div class="callCapsule glass">
+      <button class="hicon" id="videoBtn" aria-label="Video call"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#111b21" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="7" width="12.4" height="10.4" rx="3"/><path d="M15.2 10.6 21.2 7.4v9.6l-6-3.2"/></svg></button>
+      <button class="hicon" id="callBtn" aria-label="Voice call"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#111b21" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 3.8h3.4l1.6 4.3-2.2 1.7a13.4 13.4 0 0 0 6.2 6.2l1.7-2.2 4.3 1.6v3.4a1.9 1.9 0 0 1-2 1.9C10.4 20.2 3.8 13.6 3.3 5.8a1.9 1.9 0 0 1 1.9-2z"/></svg></button>
+    </div>
+  </div>
+
+  <div class="chat" id="chat">
+    <div class="day"><span>Today</span></div>
+    <div class="e2e"><span class="pill"><span class="txt"><svg class="lock" width="11" height="11" viewBox="0 0 24 24" fill="#54656f"><path d="M12 1.8a5.2 5.2 0 0 0-5.2 5.2v3H5.5A2.5 2.5 0 0 0 3 12.5v8A2.5 2.5 0 0 0 5.5 23h13a2.5 2.5 0 0 0 2.5-2.5v-8a2.5 2.5 0 0 0-2.5-2.5h-1.3V7A5.2 5.2 0 0 0 12 1.8zM9 10V7a3 3 0 1 1 6 0v3H9z"/></svg>Messages and calls are end-to-end encrypted. Only people in this chat can read, listen to, or share them.</span><span class="more">Learn more</span></span></div>
+
+    <div class="row them"><div class="bubble">We&rsquo;re booking the table for 7 &mdash; can you still make it tonight?<span class="meta">5:41 PM</span></div></div>
+    <div class="row me"><div class="bubble">Yes! Just stuck at work a bit longer than I thought<span class="meta">5:43 PM <svg width="17" height="11" viewBox="0 0 18 11" fill="none"><path d="M1 6.2 4.4 9.6 11 2.4" stroke="#53bdeb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 9.6l1 .8L17.4 2.4" stroke="#53bdeb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>
+    <div class="row them"><div class="bubble">No stress. Text me when you&rsquo;re leaving so we can order<span class="meta">5:44 PM</span></div></div>
+
+    <div class="previewRow" id="previewRow"><div class="previewBubble"><span id="previewText"></span><span class="previewMeta" id="previewMeta"></span></div></div>
+    <div id="committedArea"></div>
+    <div class="sentNote" id="sentNote"><span id="sentNoteText"></span> <button id="undoBtn">Undo</button></div>
+  </div>
+
+  <div class="composerWrap">
+    <div class="cancelZone" id="cancelZone">&#8592;&nbsp; Slide here to cancel</div>
+    <div class="ribbon" id="ribbon" role="listbox" aria-label="Send time">
+      <button class="slot now" data-idx="0">Send now <small>now</small></button>
+      <button class="slot" data-idx="1">Tonight <small>9:00 PM</small></button>
+      <button class="slot" data-idx="2">Tomorrow <small>8:00 AM</small></button>
+      <button class="slot" data-idx="3">Tomorrow <small>12:30 PM</small></button>
+      <button class="slot" data-idx="4">Monday <small>9:00 AM</small></button>
+    </div>
+    <div class="composer">
+      <button class="plusBtn glass" id="plusBtn" aria-label="Attach">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="#111b21" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+      <div class="fieldPill">
+        <textarea id="msgInput" rows="1" aria-label="Message" placeholder="Message">Running about 20 mins late &mdash; start without me, I&rsquo;ll catch up at dessert</textarea>
+        <button class="picon" id="stickerBtn" aria-label="Stickers"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#54656f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.8V19a2.5 2.5 0 0 1-2.5 2.5H6A4.5 4.5 0 0 1 1.5 17V7A4.5 4.5 0 0 1 6 2.5h7.2A3.5 3.5 0 0 1 15.9 4L19 7.6a3.5 3.5 0 0 1 1 2.4z" transform="scale(.92) translate(1,1)"/><path d="M14.5 21.5v-2.7a2.8 2.8 0 0 1 2.8-2.8H20"/><circle cx="8.6" cy="10" r=".4" fill="#54656f"/><circle cx="14.6" cy="10" r=".4" fill="#54656f"/><path d="M8.4 13.6c.9 1.2 2.1 1.8 3.4 1.8s2.5-.6 3.4-1.8"/></svg></button>
+      </div>
+      <button class="cameraBtn" id="cameraBtn" aria-label="Camera"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#111b21" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 7.5h2.9l2-2.6h5.8l2 2.6h2.9a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4.2a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2z"/><circle cx="12" cy="13.2" r="3.4"/></svg></button>
+      <button class="sendBtn" id="sendBtn" aria-label="Send. Press and drag up to schedule, release on Send now to send immediately.">
+        <span class="mic" id="micIcon"><svg width="21" height="21" viewBox="0 0 24 24" fill="#fff"><path d="M12 15.2a3.1 3.1 0 0 0 3.1-3.1V6a3.1 3.1 0 1 0-6.2 0v6.1A3.1 3.1 0 0 0 12 15.2zm6.3-3.1a6.3 6.3 0 0 1-12.6 0H4.2a7.8 7.8 0 0 0 6.8 7.7V21h2v-1.2a7.8 7.8 0 0 0 6.8-7.7h-1.5z"/></svg></span>
+        <span class="plane" id="planeIcon"><svg width="21" height="21" viewBox="0 0 24 24" fill="#111b21"><path d="M3.4 20.4 21.9 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87l.01 6.53z"/></svg></span>
+      </button>
+    </div>
+  </div>
+  <div class="homebar" aria-hidden="true"></div>
+</div>
+</div>
+
+<div class="studybar">
+  <div class="hints">
+    <p class="static">Hold send and drag up &mdash; the message lifts into a scheduled bubble as you pass each time. Drag back to Send now, or sideways, to cancel. Tap a scheduled bubble to pull it back.</p>
+    <p class="dyn" id="dragHint">Hold the send button and drag up to send it later</p>
+  </div>
+  <button class="reset" id="resetBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M12 5V1L6 7l6 6V9a6 6 0 1 1-6 6H4a8 8 0 1 0 8-10z"/></svg>Reset</button>
+</div>
+</div>
+
+<script>
+const sendBtn=document.getElementById('sendBtn'), ribbon=document.getElementById('ribbon'), slots=[...document.querySelectorAll('.slot')],
+input=document.getElementById('msgInput'), previewRow=document.getElementById('previewRow'), previewText=document.getElementById('previewText'),
+previewMeta=document.getElementById('previewMeta'), previewBubble=previewRow.querySelector('.previewBubble'),
+committedArea=document.getElementById('committedArea'), sentNote=document.getElementById('sentNote'), sentNoteText=document.getElementById('sentNoteText'),
+dragHint=document.getElementById('dragHint'), cancelZone=document.getElementById('cancelZone'), chat=document.getElementById('chat'), presence=document.getElementById('presence'),
+micIcon=document.getElementById('micIcon'), planeIcon=document.getElementById('planeIcon'), cameraBtn=document.getElementById('cameraBtn');
+const LABELS=['Send now','Tonight \u00B7 9:00 PM','Tomorrow \u00B7 8:00 AM','Tomorrow \u00B7 12:30 PM','Monday \u00B7 9:00 AM'];
+const DEFAULT_TEXT='Running about 20 mins late \u2014 start without me, I\u2019ll catch up at dessert';
+const TICK='<svg width="17" height="11" viewBox="0 0 18 11" fill="none"><path d="M1 6.2 4.4 9.6 11 2.4" stroke="#53bdeb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 9.6l1 .8L17.4 2.4" stroke="#53bdeb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CLOCK='<svg width="13" height="13" viewBox="0 0 24 24" fill="#54656f"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.6 4.2 2.5-.8 1.3L11 13.5V7h2v5.6z"/></svg>';
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let dragging=false,startY=0,startX=0,selected=0,cancelled=false,committed=null,lastText='';
+
+function syncActionBtn(){
+  const empty=!input.value.trim();
+  micIcon.style.display=empty?'grid':'none';
+  planeIcon.style.display=empty?'none':'grid';
+  cameraBtn.style.display=empty?'grid':'none';
+  sendBtn.setAttribute('aria-label',empty?'Record voice message':'Send. Press and drag up to schedule, release on Send now to send immediately.');
+}
+function setSelected(i){
+  selected=Math.max(0,Math.min(4,i));
+  slots.forEach((s,k)=>s.classList.toggle('active',k===selected&&!cancelled));
+  if(selected===0){previewRow.classList.remove('show');dragHint.textContent='Release to send now';}
+  else{
+    previewRow.classList.add('show');
+    previewText.textContent=input.value;
+    previewMeta.textContent='\u25F7 '+LABELS[selected];
+    previewBubble.style.transform=reduced?'none':'translateY('+(-(selected*4))+'px)';
+    dragHint.textContent='Release to schedule \u00B7 '+LABELS[selected];
+    chat.scrollTop=chat.scrollHeight;
+  }
+}
+function beginDrag(x,y){
+  if(!input.value.trim()){dragHint.textContent='Type a message first';restoreHintSoon();return;}
+  dragging=true;cancelled=false;startY=y;startX=x;lastText=input.value;
+  sendBtn.classList.add('contact');ribbon.classList.add('show');cancelZone.classList.add('show');
+  setSelected(0);
+}
+function moveDrag(x,y){
+  if(!dragging)return;
+  const dy=startY-y, dx=x-startX;
+  cancelled = dx < -64 || dy < -18;
+  cancelZone.classList.toggle('hot',cancelled);
+  if(cancelled){previewRow.classList.remove('show');slots.forEach(s=>s.classList.remove('active'));dragHint.textContent='Release to cancel \u2014 nothing is sent';return;}
+  setSelected(Math.floor(Math.max(0,dy)/44));
+}
+function endDrag(commit){
+  if(!dragging)return; dragging=false;
+  sendBtn.classList.remove('contact');ribbon.classList.remove('show');cancelZone.classList.remove('show');cancelZone.classList.remove('hot');
+  previewRow.classList.remove('show');
+  if(!commit||cancelled){dragHint.textContent='Cancelled \u2014 message is still in the composer';restoreHintSoon();return;}
+  if(selected===0){commitBubble(false,null);}
+  else{commitBubble(true,LABELS[selected]);}
+}
+function commitBubble(scheduled,label){
+  const text=lastText||input.value;
+  committed={scheduled,label,text};
+  committedArea.innerHTML='';
+  const row=document.createElement('div');
+  row.className='row me';
+  const bub=document.createElement('div');bub.className='bubble';bub.textContent=text;
+  if(scheduled){
+    row.classList.add('scheduledBubble'); row.title='Tap to unschedule and edit';
+    bub.classList.add('scheduledBubbleInner');
+    const m=document.createElement('span');m.className='schedMeta';m.innerHTML=CLOCK+'<span></span>';
+    m.querySelector('span').textContent='Scheduled \u00B7 '+label+' \u00B7 tap to undo';
+    bub.appendChild(m);
+    row.addEventListener('click',unschedule);
+    sentNoteText.textContent='Scheduled for '+label+'. It will send on its own \u2014 no need to stay in the chat.';
+  }else{
+    const t=document.createElement('span');t.className='meta';t.innerHTML='5:56 PM '+TICK;bub.appendChild(t);
+    sentNoteText.textContent='Sent now.';
+  }
+  row.appendChild(bub);
+  committedArea.appendChild(row);
+  input.value=''; autoGrow(); sentNote.classList.add('show');
+  dragHint.textContent=scheduled?'Tap the grey bubble to pull it back':'Hold the send button and drag up to send it later';
+  chat.scrollTop=chat.scrollHeight;
+}
+function unschedule(){
+  if(!committed)return;
+  input.value=committed.text; committed=null; autoGrow();
+  committedArea.innerHTML=''; sentNote.classList.remove('show');
+  dragHint.textContent='Back in the composer \u2014 nothing scheduled'; input.focus(); restoreHintSoon();
+}
+function restoreHintSoon(){setTimeout(()=>{if(!committed)dragHint.textContent='Hold the send button and drag up to send it later';},2200);}
+function autoGrow(){input.style.height='auto';input.style.height=Math.min(110,input.scrollHeight)+'px';syncActionBtn();}
+
+sendBtn.addEventListener('pointerdown',e=>{e.preventDefault();sendBtn.setPointerCapture(e.pointerId);beginDrag(e.clientX,e.clientY);});
+sendBtn.addEventListener('pointermove',e=>moveDrag(e.clientX,e.clientY));
+sendBtn.addEventListener('pointerup',()=>endDrag(true));
+sendBtn.addEventListener('pointercancel',()=>endDrag(false));
+slots.forEach(s=>{
+  s.addEventListener('pointerenter',()=>{if(dragging){cancelled=false;cancelZone.classList.remove('hot');setSelected(+s.dataset.idx);}});
+  s.addEventListener('click',()=>{
+    if(dragging)return;
+    if(!input.value.trim()){dragHint.textContent='Type a message first';restoreHintSoon();return;}
+    lastText=input.value; selected=+s.dataset.idx;
+    selected===0?commitBubble(false,null):commitBubble(true,LABELS[selected]);
+    ribbon.classList.remove('show');
+  });
+});
+sendBtn.addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp'){e.preventDefault();if(!ribbon.classList.contains('show')){if(!input.value.trim()){dragHint.textContent='Type a message first';restoreHintSoon();return;}lastText=input.value;ribbon.classList.add('show');cancelZone.classList.remove('show');setSelected(1);}else setSelected(selected+1);}
+  if(e.key==='ArrowDown'){e.preventDefault();if(ribbon.classList.contains('show'))setSelected(selected-1);}
+  if(e.key==='Enter'&&ribbon.classList.contains('show')){e.preventDefault();lastText=input.value;ribbon.classList.remove('show');previewRow.classList.remove('show');selected===0?commitBubble(false,null):commitBubble(true,LABELS[selected]);}
+  if(e.key==='Escape'){ribbon.classList.remove('show');previewRow.classList.remove('show');dragHint.textContent='Cancelled \u2014 message is still in the composer';restoreHintSoon();}
+});
+document.getElementById('undoBtn').onclick=unschedule;
+document.getElementById('resetBtn').onclick=()=>{
+  committed=null;committedArea.innerHTML='';sentNote.classList.remove('show');previewRow.classList.remove('show');ribbon.classList.remove('show');
+  input.value=DEFAULT_TEXT; autoGrow();
+  dragHint.textContent='Hold the send button and drag up to send it later';presence.textContent='online';
+};
+document.getElementById('stickerBtn').onclick=()=>{input.value+=' \uD83D\uDE42';autoGrow();input.focus();};
+document.getElementById('plusBtn').onclick=()=>{dragHint.textContent='In the real app the + button opens attachments \u2014 not part of this study';restoreHintSoon();};
+document.getElementById('cameraBtn').onclick=()=>{dragHint.textContent='Camera is not part of this study \u2014 try the send button';restoreHintSoon();};
+document.getElementById('videoBtn').onclick=()=>{dragHint.textContent='Calls are not part of this study \u2014 try the send button';restoreHintSoon();};
+document.getElementById('callBtn').onclick=()=>{dragHint.textContent='Calls are not part of this study \u2014 try the send button';restoreHintSoon();};
+document.getElementById('backBtn').onclick=()=>{dragHint.textContent='This prototype stays in this chat \u2014 try the send button';restoreHintSoon();};
+document.getElementById('whoBox').onclick=()=>{presence.textContent=presence.textContent==='online'?'last seen today at 5:40 PM':'online';};
+input.addEventListener('input',()=>{autoGrow();if(previewRow.classList.contains('show'))previewText.textContent=input.value;});
+autoGrow();
+</script>
+</body>
+</html>

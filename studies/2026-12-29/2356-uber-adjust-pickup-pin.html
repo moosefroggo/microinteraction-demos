@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uber — Set your pickup spot</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{--ink:#000;--muted:#5a5a5a;--line:#e2e2e2;--blue:#276ef1;--green:#0a7a42;--amber:#9a6200;--bg:#f6f6f6}
+  body{background:#d8d8d8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px 12px;color:var(--ink)}
+  .phone{width:390px;max-width:100%;height:844px;max-height:94vh;background:#111;border-radius:52px;padding:11px;box-shadow:0 24px 70px rgba(0,0,0,.35);flex:none}
+  .screen{background:#fff;border-radius:42px;height:100%;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  .notch{width:112px;height:26px;background:#111;border-radius:16px;margin:8px auto 0;flex:none;z-index:6;position:relative}
+  /* Map */
+  .mapWrap{position:relative;height:498px;flex:none;background:#e9e7e1;overflow:hidden;user-select:none}
+  .mapWrap svg.roads{position:absolute;inset:0;width:100%;height:100%}
+  .park{position:absolute;left:204px;top:52px;width:118px;height:118px;background:#cfe3c0;border-radius:6px}
+  .park span{position:absolute;left:8px;top:6px;font-size:10.5px;color:#4a6b3a;font-weight:600}
+  .streetLbl{position:absolute;font-size:10.5px;color:#8a877f;font-weight:600;letter-spacing:.02em;pointer-events:none}
+  .backBtn{position:absolute;left:14px;top:12px;width:40px;height:40px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.22);font-size:19px;cursor:pointer;font-family:inherit;z-index:5;color:var(--ink)}
+  .recenterBtn{position:absolute;right:14px;bottom:14px;height:38px;border-radius:999px;border:0;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.22);font-size:13px;font-weight:600;padding:0 14px;cursor:pointer;font-family:inherit;z-index:5;color:var(--ink)}
+  /* You dot */
+  .youDot{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--blue);border:3.5px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.35);z-index:2;pointer-events:none}
+  .youPulse{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(39,110,241,.16);z-index:1;pointer-events:none}
+  .youLbl{position:absolute;transform:translate(-50%,10px);font-size:11px;font-weight:600;color:#333;background:rgba(255,255,255,.9);padding:2px 7px;border-radius:999px;z-index:2;pointer-events:none;white-space:nowrap}
+  /* Route line is an SVG overlay */
+  svg.route{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+  /* Pin */
+  .pinShadow{position:absolute;width:26px;height:9px;margin:-4px 0 0 -13px;border-radius:50%;background:rgba(0,0,0,.28);z-index:3;pointer-events:none;transition:transform .16s,opacity .16s}
+  .pin{position:absolute;width:44px;height:52px;margin:-48px 0 0 -22px;z-index:4;cursor:grab;touch-action:none;outline:none;transition:transform .16s}
+  .pin:active{cursor:grabbing}
+  .pin:focus-visible{filter:drop-shadow(0 0 0 #fff) drop-shadow(0 0 4px var(--blue))}
+  .pin .head{width:36px;height:36px;margin:0 auto;border-radius:50% 50% 50% 0;background:#000;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+  .pin .head i{width:13px;height:13px;border-radius:50%;background:#fff;display:block}
+  .pin.lifted{transform:translateY(-10px) scale(1.12)}
+  .pinShadow.lifted{transform:scale(1.45);opacity:.55}
+  .pin.home .head{background:var(--blue)}
+  /* Walk chip follows the pin */
+  .walkChip{position:absolute;transform:translate(-50%,-100%);background:#000;color:#fff;border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:600;white-space:nowrap;z-index:4;pointer-events:none;opacity:0;transition:opacity .15s;font-variant-numeric:tabular-nums}
+  .walkChip.on{opacity:1}
+  .walkChip.warn{background:#7a4a00}
+  /* Bottom sheet */
+  .sheet{flex:1;display:flex;flex-direction:column;padding:14px 20px 0;background:#fff;border-top:1px solid var(--line)}
+  .sheet h1{font-size:20px;font-weight:700;letter-spacing:-.01em}
+  .hint{font-size:13px;color:var(--muted);margin-top:3px}
+  .addrRow{display:flex;gap:12px;align-items:flex-start;margin-top:16px;padding:13px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .addrRow .dotIcon{width:10px;height:10px;border-radius:50%;background:#000;margin-top:5px;flex:none}
+  .addrRow .aMain{font-size:15.5px;font-weight:600;line-height:1.25}
+  .addrRow .aSub{font-size:13px;color:var(--muted);margin-top:2px;line-height:1.35}
+  .addrRow .aSub.good{color:var(--green)}
+  .addrRow .aSub.warn{color:var(--amber)}
+  .walkRow{display:flex;gap:10px;margin-top:12px}
+  .walkStat{flex:1;background:var(--bg);border-radius:10px;padding:9px 12px}
+  .walkStat .v{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+  .walkStat .k{font-size:12px;color:var(--muted);margin-top:1px}
+  .toast{display:none;margin-top:10px;background:#000;color:#fff;border-radius:10px;padding:9px 12px;font-size:13px;align-items:center;gap:8px}
+  .toast.on{display:flex}
+  .toast button{margin-left:auto;background:none;border:0;color:#9ec1ff;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex:none}
+  footer{margin-top:auto;padding:12px 0 0}
+  .confirmBtn{width:100%;border:0;background:#000;color:#fff;border-radius:10px;padding:15px;font-size:16px;font-weight:600;cursor:pointer;font-family:inherit}
+  .confirmBtn.preview{background:#333}
+  .confirmBtn:disabled{background:#c9c9c9;cursor:default}
+  .resetRow{display:flex;justify-content:center;padding:7px 0 0}
+  .resetRow button{background:none;border:1px solid var(--line);color:var(--muted);border-radius:999px;font-size:12px;padding:5px 12px;cursor:pointer;font-family:inherit}
+  .homeBar{width:134px;height:5px;border-radius:3px;background:#111;margin:6px auto 8px;flex:none}
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important;animation:none !important} }
+</style>
+</head>
+<body>
+<div class="phone"><div class="screen">
+  <div class="notch"></div>
+
+  <div class="mapWrap" id="mapWrap" aria-label="Map. Drag the pickup pin to where you will wait.">
+    <svg class="roads" viewBox="0 0 368 498" preserveAspectRatio="none" aria-hidden="true">
+      <rect width="368" height="498" fill="#e9e7e1"/>
+      <!-- blocks -->
+      <g fill="#f2f0ea"><rect x="8" y="8" width="70" height="96"/><rect x="104" y="8" width="72" height="96"/><rect x="8" y="186" width="70" height="96"/><rect x="104" y="186" width="72" height="96"/><rect x="8" y="364" width="70" height="96"/><rect x="104" y="364" width="72" height="96"/><rect x="202" y="364" width="72" height="96"/><rect x="300" y="364" width="60" height="96"/><rect x="202" y="186" width="72" height="96"/><rect x="300" y="186" width="60" height="96"/><rect x="300" y="8" width="60" height="96"/></g>
+      <!-- roads: verticals x=91,189,287 ; horizontals y=145,323,471 -->
+      <g stroke="#fff" stroke-linecap="round">
+        <line x1="91" y1="0" x2="91" y2="498" stroke-width="22"/>
+        <line x1="189" y1="0" x2="189" y2="498" stroke-width="24"/>
+        <line x1="287" y1="0" x2="287" y2="498" stroke-width="22"/>
+        <line x1="0" y1="145" x2="368" y2="145" stroke-width="22"/>
+        <line x1="0" y1="323" x2="368" y2="323" stroke-width="24"/>
+        <line x1="0" y1="471" x2="368" y2="471" stroke-width="20"/>
+      </g>
+      <g stroke="#d8d4c8" stroke-width="1.5" stroke-dasharray="8 8">
+        <line x1="91" y1="0" x2="91" y2="498"/><line x1="189" y1="0" x2="189" y2="498"/><line x1="287" y1="0" x2="287" y2="498"/>
+        <line x1="0" y1="145" x2="368" y2="145"/><line x1="0" y1="323" x2="368" y2="323"/>
+      </g>
+    </svg>
+    <div class="park"><span>Republic Square</span></div>
+    <div class="streetLbl" style="left:196px;top:150px">Congress Ave</div>
+    <div class="streetLbl" style="left:96px;top:328px">Guadalupe St</div>
+    <div class="streetLbl" style="left:12px;top:300px">W 6th St</div>
+    <div class="streetLbl" style="left:300px;top:124px">W 5th St</div>
+
+    <svg class="route" viewBox="0 0 368 498" preserveAspectRatio="none" aria-hidden="true">
+      <path id="routePath" d="" fill="none" stroke="#276ef1" stroke-width="3.5" stroke-dasharray="1 8" stroke-linecap="round"/>
+    </svg>
+
+    <div class="youPulse" id="youPulse"></div>
+    <div class="youDot" id="youDot"></div>
+    <div class="youLbl" id="youLbl">You</div>
+
+    <div class="walkChip" id="walkChip">2 min walk</div>
+    <div class="pinShadow" id="pinShadow"></div>
+    <div class="pin home" id="pin" role="slider" tabindex="0" aria-label="Pickup pin. Drag to move it, or use arrow keys. Enter confirms, Escape cancels." aria-valuetext="Your current location">
+      <div class="head"><i></i></div>
+    </div>
+
+    <button class="backBtn" id="backBtn" aria-label="Back">‹</button>
+    <button class="recenterBtn" id="recenterBtn">◎ Current location</button>
+  </div>
+
+  <div class="sheet">
+    <h1>Set your pickup spot</h1>
+    <p class="hint">Drag the pin to where you'll wait</p>
+
+    <div class="addrRow">
+      <span class="dotIcon"></span>
+      <div>
+        <div class="aMain" id="addrMain">Your current location</div>
+        <div class="aSub" id="addrSub">Congress Ave &amp; W 6th St</div>
+      </div>
+    </div>
+
+    <div class="walkRow">
+      <div class="walkStat"><div class="v" id="walkVal">No walk</div><div class="k">Walk to pickup</div></div>
+      <div class="walkStat"><div class="v" id="stopVal">Driver can stop</div><div class="k">At this spot</div></div>
+    </div>
+
+    <div class="toast" id="toast"><span id="toastTxt"></span><button id="toastBtn">Undo</button></div>
+
+    <footer>
+      <button class="confirmBtn" id="confirmBtn">Confirm pickup</button>
+      <div class="resetRow"><button id="resetBtn">↺ Reset study</button></div>
+    </footer>
+  </div>
+  <div class="homeBar"></div>
+</div></div>
+
+<script>
+(function(){
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var wrap=document.getElementById('mapWrap'), pin=document.getElementById('pin'),
+      shadow=document.getElementById('pinShadow'), chip=document.getElementById('walkChip'),
+      route=document.getElementById('routePath'),
+      addrMain=document.getElementById('addrMain'), addrSub=document.getElementById('addrSub'),
+      walkVal=document.getElementById('walkVal'), stopVal=document.getElementById('stopVal'),
+      confirmBtn=document.getElementById('confirmBtn'),
+      toast=document.getElementById('toast'), toastTxt=document.getElementById('toastTxt');
+
+  var YOU={x:189,y:323};                       // Congress & W 6th, on a road crossing
+  var V_ROADS=[91,189,287], H_ROADS=[145,323,471];
+  var PARK={x1:204,y1:52,x2:322,y2:170};        // no-stopping zone
+  var V_NAMES={91:'Guadalupe St',189:'Congress Ave',287:'San Antonio St'};
+  var H_NAMES={145:'W 5th St',323:'W 6th St',471:'W 7th St'};
+
+  var committed={x:YOU.x,y:YOU.y}, previous=null, drag=null;
+
+  function nearest(v,list){ var b=list[0]; list.forEach(function(n){ if(Math.abs(n-v)<Math.abs(b-v)) b=n; }); return b; }
+  function inPark(p){ return p.x>PARK.x1 && p.x<PARK.x2 && p.y>PARK.y1 && p.y<PARK.y2; }
+  function onRoad(p){ return Math.abs(p.x-nearest(p.x,V_ROADS))<=13 || Math.abs(p.y-nearest(p.y,H_ROADS))<=13; }
+  function walkMins(p){
+    var d=Math.abs(p.x-YOU.x)+Math.abs(p.y-YOU.y);   // Manhattan, along streets
+    return {mins:Math.max(0,Math.round(d/46)), metres:Math.round(d*1.4)};
+  }
+  function placeName(p){
+    if(Math.hypot(p.x-YOU.x,p.y-YOU.y)<14) return {main:'Your current location', sub:'Congress Ave & W 6th St'};
+    var v=V_NAMES[nearest(p.x,V_ROADS)], h=H_NAMES[nearest(p.y,H_ROADS)];
+    return {main:v+' & '+h, sub: inPark(p) ? 'Inside Republic Square' : 'Near '+v+', by '+h};
+  }
+  function snapToRoad(p){
+    // Snap to the nearer road axis so the pin lands on a curb, not mid-block
+    var dv=Math.abs(p.x-nearest(p.x,V_ROADS)), dh=Math.abs(p.y-nearest(p.y,H_ROADS));
+    if(dv<dh) return {x:nearest(p.x,V_ROADS), y:p.y};
+    return {x:p.x, y:nearest(p.y,H_ROADS)};
+  }
+  function draw(p, isPreview){
+    pin.style.left=p.x+'px'; pin.style.top=p.y+'px';
+    shadow.style.left=p.x+'px'; shadow.style.top=p.y+'px';
+    chip.style.left=p.x+'px'; chip.style.top=(p.y-56)+'px';
+    // Walking route: along the vertical street, then along the horizontal one
+    if(Math.hypot(p.x-YOU.x,p.y-YOU.y)<14){ route.setAttribute('d',''); }
+    else route.setAttribute('d','M '+YOU.x+' '+YOU.y+' L '+YOU.x+' '+p.y+' L '+p.x+' '+p.y);
+    var w=walkMins(p), nm=placeName(p), park=inPark(p), road=onRoad(p);
+    var atYou = Math.hypot(p.x-YOU.x,p.y-YOU.y)<14;
+    addrMain.textContent = nm.main;
+    addrSub.textContent = park ? 'No stopping here — drivers can\'t pull in' : nm.sub;
+    addrSub.className = 'aSub '+(park?'warn':'good');
+    walkVal.textContent = atYou ? 'No walk' : (w.mins<=1 ? '1 min · '+w.metres+' m' : w.mins+' min · '+w.metres+' m');
+    stopVal.textContent = park ? 'No stopping' : (road ? 'Driver can stop' : 'Mid-block');
+    stopVal.style.color = park ? '#9a6200' : '';
+    chip.textContent = atYou ? 'Back to you — release to cancel' : (park ? w.mins+' min walk · no stopping' : w.mins+' min walk');
+    chip.classList.toggle('warn', park);
+    chip.classList.toggle('on', !!isPreview);
+    pin.classList.toggle('home', atYou);
+    pin.setAttribute('aria-valuetext', nm.main+'. '+walkVal.textContent);
+    confirmBtn.textContent = isPreview ? 'Release to set pickup' : 'Confirm pickup';
+    confirmBtn.classList.toggle('preview', !!isPreview);
+    confirmBtn.disabled = park && !isPreview;
+    if(park && !isPreview){ confirmBtn.textContent='Move the pin — no stopping there'; }
+  }
+  function placeYou(){
+    ['youDot','youPulse'].forEach(function(id){ var el=document.getElementById(id); el.style.left=YOU.x+'px'; el.style.top=YOU.y+'px'; });
+    var l=document.getElementById('youLbl'); l.style.left=YOU.x+'px'; l.style.top=YOU.y+'px';
+  }
+  function animatePin(to){
+    if(reduced){ committed={x:to.x,y:to.y}; draw(committed,false); return; }
+    var from={x:committed.x,y:committed.y}, t0=null;
+    function step(ts){
+      if(!t0) t0=ts;
+      var k=Math.min(1,(ts-t0)/220), e=1-Math.pow(1-k,3);
+      var p={x:from.x+(to.x-from.x)*e, y:from.y+(to.y-from.y)*e};
+      draw(p,false);
+      if(k<1) requestAnimationFrame(step); else committed={x:to.x,y:to.y};
+    }
+    requestAnimationFrame(step);
+  }
+  function commit(p, label){
+    previous={x:committed.x,y:committed.y};
+    animatePin(p);
+    toastTxt.textContent=label;
+    document.getElementById('toastBtn').textContent='Undo';
+    toast.classList.add('on');
+  }
+
+  // --- Drag: touching the pin only lifts it; release commits ---
+  function ptr(e){ var r=wrap.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; }
+  function clamp(p){ return {x:Math.max(24,Math.min(344,p.x)), y:Math.max(34,Math.min(478,p.y))}; }
+  pin.addEventListener('pointerdown', function(e){
+    e.preventDefault();
+    drag={start:{x:committed.x,y:committed.y}, moved:false};
+    pin.setPointerCapture(e.pointerId);
+    pin.classList.add('lifted'); shadow.classList.add('lifted');
+  });
+  pin.addEventListener('pointermove', function(e){
+    if(!drag) return;
+    var p=clamp(ptr(e)); drag.moved=true; drag.p=p;
+    pin.style.left=p.x+'px'; pin.style.top=p.y+'px';
+    shadow.style.left=p.x+'px'; shadow.style.top=p.y+'px';
+    draw(p,true);
+    // draw() re-sets left/top from p — keep the lifted pin exactly under the finger
+    pin.style.left=p.x+'px'; pin.style.top=p.y+'px';
+  });
+  function finish(cancelled){
+    if(!drag) return;
+    var wasDrag=drag.moved, start=drag.start, p=drag.p||start;
+    drag=null;
+    pin.classList.remove('lifted'); shadow.classList.remove('lifted');
+    chip.classList.remove('on');
+    if(cancelled || !wasDrag){ draw(committed,false); return; }
+    if(Math.hypot(p.x-YOU.x,p.y-YOU.y)<30){
+      // Dragged back to yourself: the change cancels, nothing to confirm
+      if(Math.hypot(start.x-YOU.x,start.y-YOU.y)>=14) commit({x:YOU.x,y:YOU.y},'Pickup back at your location');
+      else { committed={x:YOU.x,y:YOU.y}; draw(committed,false); }
+      return;
+    }
+    var snapped = inPark(p) ? p : snapToRoad(p);   // park stays put so the warning can be read; roads snap to the curb
+    if(inPark(p)){ committed={x:p.x,y:p.y}; draw(committed,false); toastTxt.textContent='Drivers can\'t stop in the square — drag the pin to a street'; document.getElementById('toastBtn').textContent='OK'; previous=null; toast.classList.add('on'); return; }
+    commit(snapped, 'Pickup set at '+placeName(snapped).main);
+  }
+  pin.addEventListener('pointerup', function(){ finish(false); });
+  pin.addEventListener('pointercancel', function(){ finish(true); });
+
+  // Keyboard path: arrows preview, Enter commits, Escape cancels back to the committed spot
+  var kbPreview=null;
+  pin.addEventListener('keydown', function(e){
+    var step=e.shiftKey?24:8, base=kbPreview||{x:committed.x,y:committed.y}, p=null;
+    if(e.key==='ArrowLeft') p={x:base.x-step,y:base.y};
+    else if(e.key==='ArrowRight') p={x:base.x+step,y:base.y};
+    else if(e.key==='ArrowUp') p={x:base.x,y:base.y-step};
+    else if(e.key==='ArrowDown') p={x:base.x,y:base.y+step};
+    else if(e.key==='Enter' && kbPreview){ e.preventDefault(); var s=inPark(kbPreview)?kbPreview:snapToRoad(kbPreview); kbPreview=null; if(!inPark(s)) commit(s,'Pickup set at '+placeName(s).main); else draw(committed,false); return; }
+    else if(e.key==='Escape'){ kbPreview=null; draw(committed,false); return; }
+    else return;
+    e.preventDefault(); kbPreview=clamp(p); draw(kbPreview,true);
+  });
+  pin.addEventListener('blur', function(){ if(kbPreview){ kbPreview=null; draw(committed,false); } });
+
+  document.getElementById('recenterBtn').addEventListener('click', function(){
+    kbPreview=null;
+    if(Math.hypot(committed.x-YOU.x,committed.y-YOU.y)<14){ draw(committed,false); return; }
+    commit({x:YOU.x,y:YOU.y},'Pickup back at your location');
+  });
+  document.getElementById('toastBtn').addEventListener('click', function(){
+    if(previous){ var p=previous; previous=null; animatePin(p); }
+    toast.classList.remove('on');
+  });
+  confirmBtn.addEventListener('click', function(){
+    if(confirmBtn.disabled) return;
+    toastTxt.textContent='Looking for drivers near '+addrMain.textContent;
+    document.getElementById('toastBtn').textContent='OK'; previous=null;
+    toast.classList.add('on');
+  });
+  document.getElementById('backBtn').addEventListener('click', function(){
+    toastTxt.textContent='Back to Where to?'; document.getElementById('toastBtn').textContent='OK'; previous=null; toast.classList.add('on');
+  });
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    previous=null; kbPreview=null; toast.classList.remove('on');
+    committed={x:YOU.x,y:YOU.y}; draw(committed,false);
+  });
+
+  placeYou();
+  draw(committed,false);
+})();
+</script>
+</body>
+</html>

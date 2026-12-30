@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DoorDash — Remove an ingredient</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{--red:#eb1700;--ink:#191919;--muted:#767676;--line:#e7e7e7;--bg:#f7f7f7}
+  body{background:#d9d4d0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px 12px;color:var(--ink)}
+  .phone{width:390px;max-width:100%;height:844px;max-height:94vh;background:#111;border-radius:52px;padding:11px;box-shadow:0 24px 70px rgba(0,0,0,.35);flex:none}
+  .screen{background:#fff;border-radius:42px;height:100%;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  .notch{width:112px;height:26px;background:#111;border-radius:16px;margin:8px auto 0;flex:none;z-index:5}
+  header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px}
+  header button{width:36px;height:36px;border-radius:50%;border:0;background:var(--bg);font-size:17px;cursor:pointer;font-family:inherit;color:var(--ink)}
+  header .rname{font-size:13px;font-weight:600;color:var(--muted)}
+  /* Item head */
+  .itemHead{padding:2px 20px 0}
+  .itemHead h1{font-size:24px;font-weight:800;letter-spacing:-.02em}
+  .itemHead p{font-size:13.5px;color:var(--muted);margin-top:3px;line-height:1.35}
+  .meta{display:flex;gap:6px;align-items:center;margin-top:7px;font-size:12.5px;color:var(--muted)}
+  .meta b{color:var(--ink)}
+  /* Kitchen: bowl zone + removed tray in one drag surface */
+  .kitchen{position:relative;height:476px;margin-top:6px;flex:none;user-select:none}
+  .bowlWrap{position:absolute;left:50%;top:6px;transform:translateX(-50%);width:252px;height:252px}
+  .bowl{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 42%,#fdfdf8 0 58%,#e8e4da 59% 72%,#cfc9ba 73% 100%);box-shadow:0 14px 28px rgba(0,0,0,.16),inset 0 -10px 22px rgba(0,0,0,.08)}
+  .bowlRing{position:absolute;inset:-9px;border-radius:50%;border:3px dashed transparent;transition:border-color .15s,background .15s;pointer-events:none}
+  .kitchen.armed .bowlRing{border-color:rgba(235,23,0,.55)}
+  .kitchen.willRemove .bowlRing{border-color:var(--red);background:rgba(235,23,0,.05)}
+  .food{position:absolute;inset:30px;border-radius:50%;background:#f3e5b8;overflow:hidden;transition:opacity .15s}
+  .blob{position:absolute;border-radius:50%;transition:opacity .18s,transform .18s}
+  .blob.gone{opacity:.12;transform:scale(.55)}
+  .hint{position:absolute;left:0;right:0;top:268px;text-align:center;font-size:12.5px;color:var(--muted);pointer-events:none}
+  .hint b{color:var(--ink)}
+  .kitchen.willRemove .hint{color:var(--red)}
+  /* Removed tray */
+  .tray{position:absolute;left:16px;right:16px;bottom:4px;height:140px;border:1.5px dashed #d4d4d4;border-radius:16px;background:#fafafa;padding:9px 12px;pointer-events:none}
+  .tray .tlabel{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.01em}
+  .tray .tempty{font-size:12.5px;color:#a3a3a3;margin-top:8px}
+  .kitchen.armedTray .tray{border-color:var(--red);background:#fff5f3}
+  /* Ingredient chips — the draggable objects */
+  .chip{position:absolute;display:flex;align-items:center;gap:6px;background:#fff;border:1.5px solid #d9d9d9;border-radius:999px;padding:7px 11px 7px 8px;font-size:13px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.13);cursor:grab;touch-action:none;z-index:3;white-space:nowrap;will-change:left,top,transform}
+  .chip:active{cursor:grabbing}
+  .chip .dot{width:16px;height:16px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.12)}
+  .chip .plus{font-size:11px;color:var(--muted);font-weight:600}
+  .chip.dragging{z-index:9;box-shadow:0 12px 26px rgba(0,0,0,.28);border-color:#bbb}
+  .chip.willOut{border-color:var(--red);color:var(--red)}
+  .chip.removed{background:#f2f2f2;color:#8a8a8a;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .chip.removed .dot{filter:grayscale(1);opacity:.5}
+  /* Count + footer */
+  .countRow{display:flex;justify-content:space-between;align-items:center;padding:8px 20px 0;font-size:13.5px}
+  .countRow .n{font-weight:700}
+  .countRow .cals{color:var(--muted)}
+  footer{margin-top:auto;padding:10px 16px 4px;border-top:1px solid var(--line);background:#fff}
+  .qtyRow{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .qty{display:flex;align-items:center;gap:14px;background:var(--bg);border-radius:999px;padding:5px 10px}
+  .qty button{width:28px;height:28px;border-radius:50%;border:0;background:#fff;font-size:16px;cursor:pointer;font-family:inherit;box-shadow:0 1px 4px rgba(0,0,0,.12);color:var(--ink)}
+  .qty span{font-weight:700;font-variant-numeric:tabular-nums;min-width:14px;text-align:center}
+  .qtyRow .per{font-size:13px;color:var(--muted)}
+  .addBtn{width:100%;border:0;background:var(--red);color:#fff;border-radius:999px;padding:15px 18px;font-size:15.5px;font-weight:700;cursor:pointer;font-family:inherit;display:flex;justify-content:space-between;align-items:center}
+  .addBtn.preview{background:#b81200}
+  .addBtn span{font-variant-numeric:tabular-nums}
+  .toast{display:none;margin:8px 16px 0;background:#191919;color:#fff;border-radius:10px;padding:9px 12px;font-size:13px;align-items:center;gap:8px}
+  .toast.on{display:flex}
+  .toast button{margin-left:auto;background:none;border:0;color:#ffb3ab;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+  .resetRow{display:flex;justify-content:center;padding:6px 0 0}
+  .resetRow button{background:none;border:1px solid var(--line);color:var(--muted);border-radius:999px;font-size:12px;padding:5px 12px;cursor:pointer;font-family:inherit}
+  .home{width:134px;height:5px;border-radius:3px;background:#111;margin:6px auto 8px;flex:none}
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important;animation:none !important} }
+</style>
+</head>
+<body>
+<div class="phone"><div class="screen">
+  <div class="notch"></div>
+  <header>
+    <button id="backBtn" aria-label="Back">‹</button>
+    <div class="rname">La Casa Burrito · 0.4 mi</div>
+    <button id="shareBtn" aria-label="Share">↗</button>
+  </header>
+
+  <div class="itemHead">
+    <h1>Burrito Bowl</h1>
+    <p>Cilantro-lime rice, black beans and salsa over chopped romaine.</p>
+    <div class="meta"><span><b>4.8</b> (2,300+)</span><span>·</span><span>15–25 min</span></div>
+  </div>
+
+  <div class="kitchen" id="kitchen" aria-label="Bowl. Drag an ingredient off the bowl to remove it, or drag a removed ingredient back on.">
+    <div class="bowlWrap" id="bowlWrap">
+      <div class="bowl"></div>
+      <div class="food" id="food"></div>
+      <div class="bowlRing"></div>
+    </div>
+    <div class="hint" id="hint"><b>Drag an ingredient off the bowl</b> to remove it</div>
+    <div class="tray" id="tray">
+      <div class="tlabel">NOT IN YOUR BOWL</div>
+      <div class="tempty" id="trayEmpty">Nothing removed yet</div>
+    </div>
+  </div>
+
+  <div class="countRow"><span class="n" id="countTxt">8 ingredients in your bowl</span><span class="cals" id="calTxt">720 Cal.</span></div>
+
+  <div class="toast" id="toast"><span id="toastTxt"></span><button id="toastBtn">Undo</button></div>
+
+  <footer>
+    <div class="qtyRow">
+      <div class="qty"><button id="minusBtn" aria-label="One fewer">−</button><span id="qtyTxt">1</span><button id="plusBtn" aria-label="One more">+</button></div>
+      <div class="per" id="perTxt">$16.00 each</div>
+    </div>
+    <button class="addBtn" id="addBtn"><span id="addLbl">Add to cart</span><span id="addPrice">$16.00</span></button>
+    <div class="resetRow"><button id="resetBtn">↺ Reset study</button></div>
+  </footer>
+  <div class="home"></div>
+</div></div>
+
+<script>
+(function(){
+  var BASE=7.95, reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // home = position inside bowl zone, away = slot inside tray zone (px, within .kitchen 390x452)
+  var ITEMS=[
+    {id:'chicken', name:'Chicken',    price:3.40, cal:180, color:'#b5651d', home:{x:96, y:52},  blob:{x:52,y:38,s:74,c:'#c97b2e'}},
+    {id:'rice',    name:'Rice',       price:0,    cal:210, color:'#f5eeda', home:{x:196,y:38},  blob:{x:96,y:16,s:88,c:'#faf3dd'}},
+    {id:'beans',   name:'Black beans',price:0,    cal:130, color:'#2e2226', home:{x:36, y:118}, blob:{x:22,y:88,s:62,c:'#3a2c33'}},
+    {id:'cheese',  name:'Cheese',     price:0,    cal:110, color:'#f7b731', home:{x:238,y:112}, blob:{x:120,y:96,s:58,c:'#f9c74f'}},
+    {id:'salsa',   name:'Salsa',      price:0,    cal:25,  color:'#d63031', home:{x:78, y:186}, blob:{x:56,y:130,s:52,c:'#e05252'}},
+    {id:'lettuce', name:'Lettuce',    price:0,    cal:15,  color:'#5da24a', home:{x:196,y:192}, blob:{x:110,y:140,s:66,c:'#79b657'}},
+    {id:'guac',    name:'Guacamole',  price:2.90, cal:150, priceLbl:'+$2.90', color:'#7a9a3d', home:{x:140,y:128}, blob:{x:82,y:66,s:56,c:'#8fae4e'}},
+    {id:'queso',   name:'Queso',      price:1.75, cal:100, priceLbl:'+$1.75', color:'#f08c1e', home:{x:262,y:182}, blob:{x:140,y:44,s:46,c:'#f5a83d'}}
+  ];
+  var kitchen=document.getElementById('kitchen'), food=document.getElementById('food'),
+      hint=document.getElementById('hint'), trayEmpty=document.getElementById('trayEmpty'),
+      countTxt=document.getElementById('countTxt'), calTxt=document.getElementById('calTxt'),
+      addBtn=document.getElementById('addBtn'), addLbl=document.getElementById('addLbl'),
+      addPrice=document.getElementById('addPrice'), perTxt=document.getElementById('perTxt'),
+      toast=document.getElementById('toast'), toastTxt=document.getElementById('toastTxt');
+  var qty=1, lastChange=null;
+
+  // Bowl centre in kitchen coords
+  var BC={x:195,y:135}, BOWL_R=132, TRAY_Y=332;
+
+  ITEMS.forEach(function(it,i){
+    var b=document.createElement('div'); b.className='blob'; b.id='blob-'+it.id;
+    b.style.left=it.blob.x+'px'; b.style.top=it.blob.y+'px';
+    b.style.width=it.blob.s+'px'; b.style.height=it.blob.s+'px'; b.style.background=it.blob.c;
+    food.appendChild(b);
+    var c=document.createElement('div'); c.className='chip'; c.id='chip-'+it.id;
+    c.setAttribute('role','button'); c.setAttribute('tabindex','0');
+    c.setAttribute('aria-label', it.name+(it.price?(', adds $'+it.price.toFixed(2)):'')+'. Drag off the bowl to remove, drag back to restore.');
+    c.innerHTML='<span class="dot" style="background:'+it.color+'"></span>'+it.name+(it.priceLbl?'<span class="plus">'+it.priceLbl+'</span>':'');
+    c.style.left=it.home.x+'px'; c.style.top=it.home.y+'px';
+    kitchen.appendChild(c);
+    it.el=c; it.blobEl=b; it.inBowl=true; it.awaySlot=i;
+  });
+
+  function totals(excludeId){
+    var sum=BASE, cal=0, n=0;
+    ITEMS.forEach(function(it){
+      if(it.inBowl && it.id!==excludeId){ sum+=it.price; cal+=it.cal; n++; }
+    });
+    return {sum:sum, cal:cal, n:n};
+  }
+  function money(v){ return '$'+v.toFixed(2); }
+  function render(previewOutId){
+    var t=totals(previewOutId||null);
+    countTxt.textContent=t.n+' ingredient'+(t.n===1?'':'s')+' in your bowl';
+    calTxt.textContent=t.cal+' Cal.';
+    perTxt.textContent=money(t.sum)+' each';
+    addPrice.textContent=money(t.sum*qty);
+    addBtn.classList.toggle('preview', !!previewOutId);
+    addLbl.textContent = previewOutId ? 'Release to remove' : 'Add to cart';
+    trayEmpty.style.display = ITEMS.some(function(it){return !it.inBowl;}) ? 'none':'block';
+    ITEMS.forEach(function(it){ it.blobEl.classList.toggle('gone', !it.inBowl || it.id===previewOutId); });
+  }
+  function place(it, animate){
+    var target;
+    if(it.inBowl){ target=it.home; }
+    else{
+      var idx=ITEMS.filter(function(x){return !x.inBowl;}).indexOf(it);
+      target={x:24+(idx%3)*118, y:368+Math.floor(idx/3)*36};
+    }
+    it.el.style.transition = (animate && !reduced) ? 'left .26s cubic-bezier(.2,.8,.25,1), top .26s cubic-bezier(.2,.8,.25,1)' : 'none';
+    it.el.style.left=target.x+'px'; it.el.style.top=target.y+'px';
+    it.el.style.transform='';
+    it.el.classList.toggle('removed', !it.inBowl);
+    setTimeout(function(){ it.el.style.transition=''; },280);
+  }
+  function setInBowl(it, inBowl, animate){
+    it.inBowl=inBowl;
+    // re-slot every removed chip so the tray stays tidy
+    ITEMS.forEach(function(x){ place(x, animate); });
+    lastChange={id:it.id, inBowl:inBowl};
+    toastTxt.textContent = inBowl ? it.name+' back in your bowl' : it.name+' removed';
+    toast.classList.add('on');
+    render(null);
+  }
+
+  // --- Drag: contact lifts, release outside the bowl commits ---
+  var drag=null;
+  function ptr(e){ var r=kitchen.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; }
+  function distFromBowl(p){ return Math.hypot(p.x-BC.x, p.y-BC.y); }
+  ITEMS.forEach(function(it){
+    it.el.addEventListener('pointerdown', function(e){
+      e.preventDefault();
+      var p=ptr(e), r=it.el.getBoundingClientRect(), kr=kitchen.getBoundingClientRect();
+      drag={it:it, dx:e.clientX-r.left, dy:e.clientY-r.top, moved:false,
+            startX:p.x, startY:p.y, wasInBowl:it.inBowl};
+      it.el.setPointerCapture(e.pointerId);
+      it.el.classList.add('dragging');
+      kitchen.classList.add(it.inBowl?'armed':'armedTray');
+    });
+    it.el.addEventListener('pointermove', function(e){
+      if(!drag || drag.it!==it) return;
+      var p=ptr(e);
+      if(Math.hypot(p.x-drag.startX, p.y-drag.startY)>6) drag.moved=true;
+      if(!drag.moved) return;
+      it.el.style.left=(p.x-drag.dx)+'px';
+      it.el.style.top=(p.y-drag.dy)+'px';
+      it.el.style.transform='scale(1.07)';
+      if(it.inBowl){
+        var out = distFromBowl(p) > BOWL_R+18 || p.y > TRAY_Y-24;
+        it.el.classList.toggle('willOut', out);
+        kitchen.classList.toggle('willRemove', out);
+        hint.innerHTML = out ? '<b>Release to remove '+it.name+'</b>' : '<b>Drag an ingredient off the bowl</b> to remove it';
+        render(out ? it.id : null);           // live price/calorie preview, nothing committed yet
+      } else {
+        var back = distFromBowl(p) < BOWL_R-6 && p.y < TRAY_Y-30;
+        it.el.classList.toggle('willOut', back);
+        hint.innerHTML = back ? '<b>Release to put '+it.name+' back</b>' : '<b>Drag back onto the bowl</b> to restore it';
+      }
+    });
+    function finish(e, cancelled){
+      if(!drag || drag.it!==it) return;
+      var p=ptr(e), wasDrag=drag.moved, wasIn=drag.wasInBowl;
+      drag=null;
+      it.el.classList.remove('dragging','willOut');
+      kitchen.classList.remove('armed','armedTray','willRemove');
+      hint.innerHTML='<b>Drag an ingredient off the bowl</b> to remove it';
+      if(cancelled){ place(it,true); render(null); return; }
+      if(!wasDrag){ setInBowl(it, !wasIn, true); return; }  // tap = reduced-motion / quick path
+      if(wasIn){
+        var out = distFromBowl(p) > BOWL_R+18 || p.y > TRAY_Y-24;
+        if(out) setInBowl(it, false, true); else { place(it,true); render(null); }
+      } else {
+        var back = distFromBowl(p) < BOWL_R-6 && p.y < TRAY_Y-30;
+        if(back) setInBowl(it, true, true); else { place(it,true); render(null); }
+      }
+    }
+    it.el.addEventListener('pointerup', function(e){ finish(e,false); });
+    it.el.addEventListener('pointercancel', function(e){ finish(e,true); });
+    it.el.addEventListener('keydown', function(e){
+      if(e.key==='Enter' || e.key===' '){ e.preventDefault(); setInBowl(it, !it.inBowl, true); }
+    });
+  });
+
+  document.getElementById('toastBtn').addEventListener('click', function(){
+    if(!lastChange){ toast.classList.remove('on'); return; }
+    var it=ITEMS.filter(function(x){return x.id===lastChange.id;})[0];
+    setInBowl(it, !lastChange.inBowl, true);
+    toast.classList.remove('on');
+  });
+  document.getElementById('minusBtn').addEventListener('click', function(){ qty=Math.max(1,qty-1); document.getElementById('qtyTxt').textContent=qty; render(null); });
+  document.getElementById('plusBtn').addEventListener('click', function(){ qty=Math.min(9,qty+1); document.getElementById('qtyTxt').textContent=qty; render(null); });
+  addBtn.addEventListener('click', function(){
+    var t=totals(null);
+    toastTxt.textContent='Added '+qty+' × Burrito Bowl ('+t.n+' ingredients) — '+money(t.sum*qty);
+    document.getElementById('toastBtn').textContent='Undo'; lastChange=null;
+    toast.classList.add('on');
+  });
+  document.getElementById('backBtn').addEventListener('click', function(){ toastTxt.textContent='Back to La Casa Burrito menu'; document.getElementById('toastBtn').textContent='OK'; lastChange=null; toast.classList.add('on'); });
+  document.getElementById('shareBtn').addEventListener('click', function(){ toastTxt.textContent='Link copied for this item'; document.getElementById('toastBtn').textContent='OK'; lastChange=null; toast.classList.add('on'); });
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    qty=1; document.getElementById('qtyTxt').textContent='1'; lastChange=null;
+    document.getElementById('toastBtn').textContent='Undo';
+    toast.classList.remove('on');
+    ITEMS.forEach(function(it){ it.inBowl=true; });
+    ITEMS.forEach(function(it){ place(it,true); });
+    render(null);
+  });
+  ITEMS.forEach(function(it){ place(it,false); });
+  render(null);
+})();
+</script>
+</body>
+</html>

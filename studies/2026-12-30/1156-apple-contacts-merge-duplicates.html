@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contacts — Merge duplicates</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{--bg:#f2f2f7;--card:#fff;--ink:#1c1c1e;--muted:#8e8e93;--line:#e5e5ea;--blue:#007aff;--teal:#2a9d8f}
+  body{background:#d8d8de;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;align-items:center;padding:22px 10px 30px;color:var(--ink)}
+  .phone{width:390px;max-width:96vw;height:760px;max-height:94vh;background:var(--bg);border-radius:36px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(20,20,30,.28);border:1px solid #c6c6cd;position:relative}
+  header{padding:18px 20px 8px;background:var(--bg)}
+  header h1{font-size:32px;font-weight:700;letter-spacing:-.02em}
+  .search{margin-top:10px;background:#e3e3e8;border-radius:10px;color:var(--muted);font-size:16px;padding:8px 12px}
+  main{flex:1;padding:14px 16px 0;position:relative;overflow:hidden}
+  .group{font-size:13px;color:#6e6e73;text-transform:uppercase;letter-spacing:.02em;margin:4px 4px 8px}
+  .card{background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .row{display:flex;gap:12px;align-items:center}
+  .avatar{width:52px;height:52px;border-radius:50%;flex:0 0 52px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:19px;background:var(--teal)}
+  .avatar.work{background:#e07a3f}
+  .name{font-size:18px;font-weight:600}
+  .sub{font-size:14px;color:var(--muted);margin-top:2px;line-height:1.35}
+  .fields{margin-top:12px;border-top:1px solid var(--line);display:none}
+  .fields .field{display:flex;gap:14px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+  .fields .field:last-child{border-bottom:0}
+  .fields .k{width:64px;color:var(--muted);font-size:13px;padding-top:1px}
+  .fields .newv{color:var(--blue)}
+  #target{position:relative;z-index:2;transition:box-shadow .18s}
+  #target.hot{box-shadow:0 0 0 2px var(--blue),0 8px 22px rgba(0,122,255,.18)}
+  #target.merged .fields{display:block}
+  .between{height:18px;display:flex;align-items:center;justify-content:center;color:#b0b0b6;font-size:15px;letter-spacing:2px}
+  #dragCard{position:relative;z-index:3;cursor:grab;touch-action:none;user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.07);will-change:transform}
+  #dragCard:active{cursor:grabbing}
+  #dragCard.gone{display:none}
+  #dragCard .grip{margin-left:auto;color:#c7c7cc;font-size:18px;line-height:1}
+  #preview{position:absolute;left:16px;right:16px;bottom:64px;background:#fff;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.20);padding:13px 16px 7px;z-index:5;opacity:0;transform:translateY(12px);pointer-events:none}
+  #preview .pt{font-size:13px;color:var(--muted);margin-bottom:4px}
+  #preview .field{display:flex;gap:14px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px;opacity:.22}
+  #preview .field:last-child{border-bottom:0}
+  #preview .field.lit{opacity:1}
+  #preview .k{width:64px;color:var(--muted);font-size:13px;padding-top:1px}
+  #preview .newv{color:var(--blue)}
+  .others{margin-top:22px}
+  .other{background:var(--card);border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;margin-bottom:1px}
+  .other .avatar{width:40px;height:40px;flex-basis:40px;font-size:15px}
+  .other .name{font-size:16px;font-weight:500}
+  #hud{position:absolute;left:50%;bottom:16px;transform:translateX(-50%) translateY(8px);background:#1c1c1e;color:#fff;font-size:13.5px;padding:9px 15px;border-radius:999px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:6}
+  #hud.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  #hud.cancel{color:#ffb59d}
+  #undoBar{position:absolute;left:16px;right:16px;bottom:14px;background:#1c1c1e;color:#fff;border-radius:14px;padding:13px 16px;display:none;align-items:center;justify-content:space-between;font-size:15px;z-index:7}
+  #undoBar.on{display:flex}
+  #undoBar button{background:none;border:0;color:#5ac8fa;font-size:15px;font-weight:600;cursor:pointer;min-height:32px;padding:0 4px}
+  footer{padding:12px 16px 16px;background:var(--bg)}
+  .controls{display:flex;gap:8px;justify-content:center}
+  .controls button{border:1px solid #d1d1d6;background:#fff;color:#3a3a3c;border-radius:999px;padding:9px 18px;font-size:13.5px;cursor:pointer;min-height:40px}
+  #mergeBtn{display:none}
+  body.reduced #mergeBtn{display:block}
+  .hint{margin-top:14px;font-size:13px;color:#55555c;text-align:center;max-width:390px;line-height:1.5}
+  @media (prefers-reduced-motion: reduce){ #hud,#target{transition:none} }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header>
+    <h1>Contacts</h1>
+    <div class="search">Search</div>
+  </header>
+  <main id="stage">
+    <div class="group">M</div>
+    <div class="card" id="target">
+      <div class="row">
+        <div class="avatar">MC</div>
+        <div>
+          <div class="name">Maya Chen</div>
+          <div class="sub">mobile · +1 (512) 555-0148<br>maya.personal@example.com</div>
+        </div>
+      </div>
+      <div class="fields" id="mergedFields">
+        <div class="field"><span class="k">mobile</span><span>+1 (512) 555-0148</span></div>
+        <div class="field"><span class="k">email</span><span>maya.personal@example.com</span></div>
+        <div class="field"><span class="k">work</span><span class="newv">+1 (512) 555-0192</span></div>
+        <div class="field"><span class="k">work email</span><span class="newv">maya@northwindstudio.example</span></div>
+        <div class="field"><span class="k">company</span><span class="newv">Northwind Studio</span></div>
+      </div>
+    </div>
+    <div class="between" id="between" aria-hidden="true">···</div>
+    <div class="card" id="dragCard" role="button" tabindex="0" aria-label="Drag this Maya Chen card up onto the other Maya Chen card to merge them">
+      <div class="row">
+        <div class="avatar work">MC</div>
+        <div>
+          <div class="name">Maya Chen</div>
+          <div class="sub">Northwind Studio<br>work · +1 (512) 555-0192<br>maya@northwindstudio.example</div>
+        </div>
+        <div class="grip" aria-hidden="true">⠿</div>
+      </div>
+    </div>
+    <div class="others">
+      <div class="other"><div class="avatar" style="background:#5e5ce6">JM</div><div class="name">Jordan Miles</div></div>
+      <div class="other"><div class="avatar" style="background:#bf5af2">PS</div><div class="name">Priya Shah</div></div>
+    </div>
+    <div id="preview" aria-live="polite">
+      <div class="pt">Combined contact</div>
+      <div class="field" data-f="0"><span class="k">mobile</span><span>+1 (512) 555-0148</span></div>
+      <div class="field" data-f="1"><span class="k">email</span><span>maya.personal@example.com</span></div>
+      <div class="field" data-f="2"><span class="k">work</span><span class="newv">+1 (512) 555-0192</span></div>
+      <div class="field" data-f="3"><span class="k">work email</span><span class="newv">maya@northwindstudio.example</span></div>
+      <div class="field" data-f="4"><span class="k">company</span><span class="newv">Northwind Studio</span></div>
+    </div>
+    <div id="hud" aria-live="polite"></div>
+    <div id="undoBar"><span>Contacts merged</span><button id="undoBtn">Undo</button></div>
+  </main>
+  <footer>
+    <div class="controls">
+      <button id="mergeBtn">Merge</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+  </footer>
+</div>
+<p class="hint">Drag the second Maya Chen card up onto the first. The combined contact builds as you get close — let go early and it springs back.</p>
+<script>
+(function(){
+  var target=document.getElementById('target'),
+      drag=document.getElementById('dragCard'),
+      preview=document.getElementById('preview'),
+      pFields=Array.prototype.slice.call(preview.querySelectorAll('.field')),
+      hud=document.getElementById('hud'), undoBar=document.getElementById('undoBar'),
+      between=document.getElementById('between'),
+      undoBtn=document.getElementById('undoBtn'), resetBtn=document.getElementById('resetBtn'),
+      mergeBtn=document.getElementById('mergeBtn');
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduced) document.body.classList.add('reduced');
+  var NEED=118, dragging=false, pid=null, startY=0, dy=0, merged=false;
+
+  function progress(){ return Math.max(0, Math.min(1, -dy/NEED)); }
+  function render(){
+    var p=progress();
+    target.classList.toggle('hot', dragging && p>0.25);
+    preview.style.opacity = dragging ? String(Math.max(0,(p-0.15)/0.85)) : '0';
+    preview.style.transform = reduced ? 'none' : 'translateY('+(12-12*p)+'px)';
+    var lit=Math.round(p*pFields.length);
+    pFields.forEach(function(f,i){ f.classList.toggle('lit', i<lit); });
+    if(dragging){
+      hud.textContent = p>=0.85 ? 'Release to merge' : (p<0.12 ? 'Release to cancel' : 'Keep dragging up to merge');
+      hud.classList.toggle('cancel', p<0.12);
+      hud.classList.add('on');
+      drag.style.opacity = String(1 - p*0.3);
+    }
+  }
+  function endDrag(commit){
+    var p=progress();
+    dragging=false; hud.classList.remove('on'); target.classList.remove('hot');
+    preview.style.opacity='0';
+    if(commit && p>=0.85){ doMerge(); return; }
+    drag.style.transition = reduced ? 'none' : 'transform .28s cubic-bezier(.2,.9,.3,1.2), opacity .2s';
+    drag.style.transform='translateY(0px)'; drag.style.opacity='';
+    setTimeout(function(){ drag.style.transition=''; }, reduced?0:290);
+    dy=0;
+  }
+  function doMerge(){
+    merged=true; dy=0;
+    drag.classList.add('gone'); drag.style.transform=''; drag.style.opacity=''; drag.style.transition='';
+    preview.style.opacity='0'; between.style.display='none';
+    target.classList.add('merged');
+    undoBar.classList.add('on');
+  }
+  function unmerge(){
+    merged=false;
+    target.classList.remove('merged');
+    drag.classList.remove('gone'); between.style.display='flex';
+    undoBar.classList.remove('on');
+  }
+  drag.addEventListener('pointerdown', function(e){
+    if(merged) return;
+    dragging=true; pid=e.pointerId; drag.setPointerCapture(pid);
+    startY=e.clientY; dy=0; drag.style.transition='none';
+    render(); e.preventDefault();
+  });
+  drag.addEventListener('pointermove', function(e){
+    if(!dragging || e.pointerId!==pid) return;
+    dy=Math.max(-NEED-26, Math.min(24, e.clientY-startY));
+    drag.style.transform='translateY('+dy+'px) scale('+(1-progress()*0.03)+')';
+    render();
+  });
+  drag.addEventListener('pointerup', function(e){ if(dragging && e.pointerId===pid) endDrag(true); });
+  drag.addEventListener('pointercancel', function(){ if(dragging) endDrag(false); });
+  document.addEventListener('keydown', function(e){
+    if(e.key==='Escape' && dragging) endDrag(false);
+    if(document.activeElement===drag && !merged && (e.key==='Enter' || e.key===' ')){ doMerge(); e.preventDefault(); }
+  });
+  mergeBtn.addEventListener('click', function(){ if(!merged) doMerge(); });
+  undoBtn.addEventListener('click', unmerge);
+  resetBtn.addEventListener('click', function(){ if(dragging) endDrag(false); if(merged) unmerge(); dy=0; drag.style.transform=''; drag.style.opacity=''; });
+})();
+</script>
+</body>
+</html>

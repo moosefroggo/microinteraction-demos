@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strava — Trim a run</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root { --orange:#fc4c02; --ink:#242428; --muted:#6d6d72; --line:#e6e6eb; }
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; background:#f0f0f3; color:var(--ink); display:flex; justify-content:center; padding:18px 0 28px; }
+  .phone { width:390px; max-width:100vw; background:#fff; border-radius:28px; overflow:hidden; box-shadow:0 10px 34px rgba(0,0,0,.18); }
+  /* Strava activity header */
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:14px 16px 8px; }
+  .topbar .x { font-size:20px; color:var(--ink); background:none; border:0; cursor:pointer; width:32px; text-align:left; }
+  .topbar .share { color:var(--orange); font-size:14px; font-weight:600; background:none; border:0; cursor:pointer; }
+  .who { display:flex; gap:10px; align-items:center; padding:2px 16px 0; }
+  .avatar { width:38px; height:38px; border-radius:50%; background:#8a9a5b; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; }
+  .who .name { font-size:14px; font-weight:600; }
+  .who .when { font-size:12px; color:var(--muted); margin-top:1px; }
+  h1 { font-size:21px; font-weight:700; padding:10px 16px 2px; letter-spacing:-.2px; }
+  .sub { font-size:13px; color:var(--muted); padding:0 16px 10px; }
+  /* Stats */
+  .stats { display:flex; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .stat { flex:1; padding:10px 0 11px; text-align:center; }
+  .stat + .stat { border-left:1px solid var(--line); }
+  .stat .v { font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .stat .v small { font-size:12px; font-weight:600; color:var(--muted); }
+  .stat .k { font-size:11px; color:var(--muted); margin-top:2px; }
+  .stat.changed .v { color:var(--orange); }
+  /* Map */
+  .mapwrap { position:relative; background:#eef1e4; }
+  svg.map { display:block; width:100%; height:320px; touch-action:none; }
+  .hint { position:absolute; left:12px; bottom:10px; background:rgba(255,255,255,.92); border-radius:8px; padding:6px 9px; font-size:12px; color:var(--ink); box-shadow:0 1px 5px rgba(0,0,0,.14); pointer-events:none; }
+  .callout { position:absolute; transform:translate(-50%,-130%); background:var(--ink); color:#fff; font-size:12px; font-weight:600; border-radius:7px; padding:5px 8px; white-space:nowrap; pointer-events:none; opacity:0; transition:opacity .15s; font-variant-numeric:tabular-nums; }
+  .callout.on { opacity:1; }
+  /* Elevation */
+  .elev { padding:10px 16px 4px; }
+  .elev .k { font-size:11px; color:var(--muted); margin-bottom:5px; }
+  /* Action bar */
+  .bar { display:flex; gap:10px; padding:14px 16px 18px; align-items:center; }
+  .btn { border:0; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; padding:12px 0; }
+  .btn.primary { background:var(--orange); color:#fff; flex:1; }
+  .btn.primary:disabled { background:#f2b79d; cursor:default; }
+  .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); padding:11px 14px; }
+  .btn.link { background:none; color:var(--orange); padding:11px 6px; display:none; }
+  .btn.link.on { display:block; }
+  .status { font-size:12px; color:var(--muted); padding:0 16px 12px; min-height:16px; font-variant-numeric:tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="topbar">
+    <button class="x" aria-label="Close">✕</button>
+    <button class="share" id="resetBtn">Reset</button>
+  </div>
+  <div class="who">
+    <div class="avatar">DK</div>
+    <div><div class="name">Dana Kowalski</div><div class="when">Today at 6:04 AM · Austin, Texas</div></div>
+  </div>
+  <h1>Morning Run</h1>
+  <div class="sub">Easy loop before work.</div>
+
+  <div class="stats">
+    <div class="stat" id="statDist"><div class="v"><span id="dist">8.42</span> <small>km</small></div><div class="k">Distance</div></div>
+    <div class="stat" id="statTime"><div class="v" id="time">42:10</div><div class="k">Moving Time</div></div>
+    <div class="stat" id="statPace"><div class="v"><span id="pace">5:00</span> <small>/km</small></div><div class="k">Avg Pace</div></div>
+  </div>
+
+  <div class="mapwrap" id="mapwrap">
+    <svg class="map" id="map" viewBox="0 0 390 320" aria-label="Run route map. Drag the green start or red finish end of the route to trim it.">
+      <!-- park / river / roads backdrop -->
+      <rect x="0" y="0" width="390" height="320" fill="#eef1e4"/>
+      <path d="M0,286 C90,268 150,300 240,282 C300,270 350,282 390,268 L390,320 L0,320 Z" fill="#bcd7ea"/>
+      <path d="M20,0 C40,70 10,130 44,200" stroke="#fff" stroke-width="13" fill="none"/>
+      <path d="M0,96 C120,84 260,110 390,88" stroke="#fff" stroke-width="11" fill="none"/>
+      <path d="M150,0 C160,90 140,210 168,320" stroke="#fff" stroke-width="11" fill="none"/>
+      <path d="M0,214 C130,200 260,226 390,204" stroke="#fff" stroke-width="9" fill="none"/>
+      <path d="M286,0 C276,100 300,210 282,320" stroke="#fff" stroke-width="9" fill="none"/>
+      <ellipse cx="70" cy="52" rx="46" ry="26" fill="#d7e6c3"/>
+      <ellipse cx="330" cy="150" rx="40" ry="24" fill="#d7e6c3"/>
+      <!-- full route, then kept segment drawn over it -->
+      <path id="routeGhost" d="" fill="none" stroke="#c9c9ce" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 9"/>
+      <path id="routeKept" d="" fill="none" stroke="#fc4c02" stroke-width="5" stroke-linecap="round"/>
+      <!-- original-end ghosts (cancel targets) -->
+      <circle id="ghostStart" r="6" fill="none" stroke="#2e9e4f" stroke-width="2" stroke-dasharray="3 3" opacity="0"/>
+      <circle id="ghostEnd" r="6" fill="none" stroke="#d23b2e" stroke-width="2" stroke-dasharray="3 3" opacity="0"/>
+      <!-- handles: generous hit areas, small visible caps -->
+      <g id="hStart">
+        <circle class="hit" data-end="start" r="27" fill="transparent"/>
+        <circle class="cap" r="10" fill="#2e9e4f" stroke="#fff" stroke-width="3"/>
+      </g>
+      <g id="hEnd">
+        <circle class="hit" data-end="end" r="27" fill="transparent"/>
+        <circle class="cap" r="10" fill="#d23b2e" stroke="#fff" stroke-width="3"/>
+      </g>
+    </svg>
+    <div class="hint" id="hint">Drag the green or red end of the route</div>
+    <div class="callout" id="callout"></div>
+  </div>
+
+  <div class="elev">
+    <div class="k">Elevation</div>
+    <svg width="100%" height="44" viewBox="0 0 358 44" preserveAspectRatio="none" aria-hidden="true">
+      <defs><clipPath id="elevClip"><rect id="elevClipRect" x="0" y="0" width="358" height="44"/></clipPath></defs>
+      <path id="elevGhost" d="M0,32 C40,26 70,12 110,18 C150,24 180,8 220,14 C260,20 300,10 358,20 L358,44 L0,44 Z" fill="#e3e3e8"/>
+      <path id="elevKept" clip-path="url(#elevClip)" d="M0,32 C40,26 70,12 110,18 C150,24 180,8 220,14 C260,20 300,10 358,20 L358,44 L0,44 Z" fill="#fc4c02" opacity=".55"/>
+    </svg>
+  </div>
+
+  <div class="bar">
+    <button class="btn link" id="undoBtn">Undo</button>
+    <button class="btn primary" id="saveBtn" disabled>Save</button>
+  </div>
+  <div class="status" id="status"></div>
+</div>
+
+<script>
+(function(){
+  var TOTAL_KM = 8.42, ROUTE_D = "M52,252 C40,186 66,118 126,94 C176,74 216,96 238,140 C258,180 240,220 196,234 C164,244 138,236 128,258";
+  // Non-uniform effort: cumulative time fraction along the route (slow start, fast middle, tired end)
+  function timeFrac(f){ return 0.42*f + 0.58*f*f; }
+  var TOTAL_SEC = 2530; // 42:10 at f=1 via timeFrac(1)=1
+  function fmt(sec){ sec=Math.max(0,Math.round(sec)); var m=Math.floor(sec/60), s=sec%60; return m+":"+(s<10?"0":"")+s; }
+  function fmtPace(secPerKm){ var m=Math.floor(secPerKm/60), s=Math.round(secPerKm%60); if(s===60){m++;s=0;} return m+":"+(s<10?"0":"")+s; }
+
+  var kept = document.getElementById('routeKept'), ghost = document.getElementById('routeGhost');
+  kept.setAttribute('d', ROUTE_D); ghost.setAttribute('d', ROUTE_D);
+  var L = kept.getTotalLength();
+
+  var startF = 0, endF = 1;          // live values
+  var committed = {s:0, e:1};        // last committed values
+  var drag = null;                   // {end, snapS, snapE}
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var hStart = document.getElementById('hStart'), hEnd = document.getElementById('hEnd');
+  var gS = document.getElementById('ghostStart'), gE = document.getElementById('ghostEnd');
+  var callout = document.getElementById('callout'), wrap = document.getElementById('mapwrap');
+  var saveBtn = document.getElementById('saveBtn'), undoBtn = document.getElementById('undoBtn');
+  var statusEl = document.getElementById('status'), hint = document.getElementById('hint');
+  var elevKept = document.getElementById('elevKept');
+
+  function place(g, f){ var p = kept.getPointAtLength(f*L); g.setAttribute('transform','translate('+p.x+','+p.y+')'); return p; }
+  function render(){
+    var keptLen = Math.max(0,(endF-startF))*L;
+    kept.style.strokeDasharray = keptLen + ' ' + L;
+    kept.style.strokeDashoffset = -startF*L;
+    place(hStart, startF); place(hEnd, endF);
+    var pS = kept.getPointAtLength(0), pE = kept.getPointAtLength(L);
+    gS.setAttribute('cx',pS.x); gS.setAttribute('cy',pS.y);
+    gE.setAttribute('cx',pE.x); gE.setAttribute('cy',pE.y);
+    var km = (endF-startF)*TOTAL_KM;
+    var sec = (timeFrac(endF)-timeFrac(startF))*TOTAL_SEC;
+    document.getElementById('dist').textContent = km.toFixed(2);
+    document.getElementById('time').textContent = fmt(sec);
+    document.getElementById('pace').textContent = km>0.05 ? fmtPace(sec/km) : '—';
+    var changed = Math.abs(startF-committed.s)>0.001 || Math.abs(endF-committed.e)>0.001;
+    var trimmed = startF>0.001 || endF<0.999;
+    ['statDist','statTime','statPace'].forEach(function(id){ document.getElementById(id).classList.toggle('changed', trimmed); });
+    saveBtn.disabled = !changed;
+    undoBtn.classList.toggle('on', trimmed || changed);
+    var clip = document.getElementById('elevClipRect');
+    clip.setAttribute('x', startF*358); clip.setAttribute('width', Math.max(0,(endF-startF))*358);
+    return {km:km, sec:sec};
+  }
+  function nearestFrac(evt){
+    var r = document.getElementById('map').getBoundingClientRect();
+    var x = (evt.clientX - r.left) * 390 / r.width, y = (evt.clientY - r.top) * 320 / r.height;
+    var best = 0, bd = 1e9, N = 240;
+    for (var i=0;i<=N;i++){ var p = kept.getPointAtLength(i/N*L); var d=(p.x-x)*(p.x-x)+(p.y-y)*(p.y-y); if(d<bd){bd=d;best=i/N;} }
+    return best;
+  }
+  function showCallout(g, text){
+    var p = place(g, g===hStart?startF:endF);
+    var r = document.getElementById('map').getBoundingClientRect();
+    callout.style.left = (p.x/390*100)+'%';
+    callout.style.top = (p.y/320*r.height)+'px';
+    callout.textContent = text; callout.classList.add('on');
+  }
+  document.querySelectorAll('.hit').forEach(function(hit){
+    hit.addEventListener('pointerdown', function(e){
+      e.preventDefault(); hit.setPointerCapture(e.pointerId);
+      drag = { end: hit.getAttribute('data-end'), snapS:startF, snapE:endF, moved:false };
+      var cap = hit.parentNode.querySelector('.cap');
+      cap.setAttribute('r', reduced ? 10 : 13);
+      (drag.end==='start'?gS:gE).setAttribute('opacity', (drag.end==='start'? startF>0.001 : endF<0.999) ? 1 : 0);
+      hint.style.opacity = 0;
+      updateDrag(e);
+    });
+    hit.addEventListener('pointermove', function(e){ if(drag) updateDrag(e); });
+    function finish(e, cancelled){
+      if(!drag) return;
+      var wasStart = drag.end==='start';
+      if (cancelled) { startF = drag.snapS; endF = drag.snapE; statusEl.textContent = 'Trim cancelled — route unchanged.'; }
+      else {
+        // Snap back to the original end = cancel that end's trim
+        if (wasStart && startF < 0.015) startF = 0;
+        if (!wasStart && endF > 0.985) endF = 1;
+        var atSnap = wasStart ? Math.abs(startF-drag.snapS)<0.002 : Math.abs(endF-drag.snapE)<0.002;
+        if (drag.moved && !atSnap) {
+          committed = {s:startF, e:endF};
+          var st = render();
+          statusEl.textContent = 'Trimmed to ' + st.km.toFixed(2) + ' km · ' + fmt(st.sec) + '. Drag an end back to its dashed circle to restore it.';
+        } else if (drag.moved) { statusEl.textContent = 'Back where it started — nothing trimmed.'; }
+      }
+      hit.parentNode.querySelector('.cap').setAttribute('r',10);
+      gS.setAttribute('opacity',0); gE.setAttribute('opacity',0);
+      callout.classList.remove('on');
+      drag = null; render();
+    }
+    hit.addEventListener('pointerup', function(e){ finish(e,false); });
+    hit.addEventListener('pointercancel', function(e){ finish(e,true); });
+  });
+  function updateDrag(e){
+    var f = nearestFrac(e); drag.moved = true;
+    if (drag.end==='start') startF = Math.min(f, endF-0.06);
+    else endF = Math.max(f, startF+0.06);
+    var st = render();
+    if (drag.end==='start') {
+      var cut = timeFrac(startF)*TOTAL_SEC;
+      showCallout(hStart, startF<0.015 ? 'Original start' : 'Start later · −'+fmt(cut)+' · −'+(startF*TOTAL_KM).toFixed(2)+' km');
+    } else {
+      var cut2 = (1-timeFrac(endF))*TOTAL_SEC;
+      showCallout(hEnd, endF>0.985 ? 'Original finish' : 'Finish earlier · −'+fmt(cut2)+' · −'+((1-endF)*TOTAL_KM).toFixed(2)+' km');
+    }
+  }
+  undoBtn.addEventListener('click', function(){ startF=0; endF=1; committed={s:0,e:1}; statusEl.textContent='Full route restored.'; render(); });
+  document.getElementById('resetBtn').addEventListener('click', function(){ startF=0; endF=1; committed={s:0,e:1}; statusEl.textContent=''; hint.style.opacity=1; render(); });
+  saveBtn.addEventListener('click', function(){
+    var st = render();
+    statusEl.textContent = 'Saved — ' + st.km.toFixed(2) + ' km · ' + fmt(st.sec) + '. You can keep dragging either end, or Reset for the full route.';
+    saveBtn.disabled = true;
+  });
+  render();
+})();
+</script>
+</body>
+</html>

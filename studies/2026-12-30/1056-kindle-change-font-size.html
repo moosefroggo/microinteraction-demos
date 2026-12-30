@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kindle — Change font size</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{--paper:#f8f4ec;--ink:#23201b;--muted:#8a8172;--line:#e3dccb;--accent:#2f6f4f;--fs:18.5px}
+  body{background:#d9d4c8;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;align-items:center;padding:22px 10px 30px;color:var(--ink)}
+  .phone{width:390px;max-width:96vw;height:760px;max-height:92vh;background:var(--paper);border-radius:34px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(30,25,15,.28);border:1px solid #c9c2b2;position:relative}
+  header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 10px}
+  .back{font-size:22px;color:#5c564a;background:none;border:0;width:44px;height:44px;text-align:left;cursor:pointer}
+  .book{text-align:center;flex:1}
+  .book b{font-family:Georgia,serif;font-size:15px;font-weight:600;display:block}
+  .book span{font-size:11px;color:var(--muted)}
+  .aa{width:44px;height:44px;border:0;background:none;font-family:Georgia,serif;font-size:17px;color:#5c564a;cursor:pointer}
+  .aa small{font-size:11px}
+  main{flex:1;padding:8px 34px 0;position:relative;overflow:hidden}
+  #text{font-family:Georgia,"Times New Roman",serif;font-size:var(--fs);line-height:1.62;color:var(--ink);position:relative}
+  #text p{margin-bottom:1em;text-align:left}
+  #text p:first-child::first-letter{font-size:1.9em;line-height:1}
+  #originMark{position:absolute;width:26px;height:26px;border:2px dashed #b3a888;border-radius:50%;display:none;pointer-events:none;z-index:3}
+  #originMark.on{display:block}
+  #handle{position:absolute;width:48px;height:48px;border-radius:50%;background:#fffdf7;border:1.5px solid #cfc6ae;box-shadow:0 3px 10px rgba(40,32,15,.18);display:flex;align-items:center;justify-content:center;font-size:19px;color:#6b6350;cursor:grab;touch-action:none;z-index:4;user-select:none}
+  #handle:active{cursor:grabbing}
+  #handle.hot{border-color:var(--accent);color:var(--accent);transform:scale(1.1)}
+  #hud{position:absolute;left:50%;bottom:14px;transform:translateX(-50%) translateY(8px);background:#23201b;color:#f8f4ec;font-size:13px;padding:9px 14px;border-radius:999px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:5}
+  #hud.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  #hud.cancel{color:#f2b8a0}
+  footer{padding:10px 22px 14px;border-top:1px solid var(--line)}
+  .meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:8px}
+  .bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+  .bar i{display:block;height:100%;width:42%;background:#9a917c}
+  .controls{display:flex;gap:8px;justify-content:center;margin-top:14px}
+  .controls button{border:1px solid #cfc6ae;background:#fffdf7;color:#4c463a;border-radius:999px;padding:9px 16px;font-size:13px;cursor:pointer;min-height:40px}
+  .controls button:disabled{opacity:.38;cursor:default}
+  #stepper{display:none;gap:8px;justify-content:center;margin-top:10px}
+  #stepper button{width:48px;height:44px;border-radius:12px;border:1px solid #cfc6ae;background:#fffdf7;font-family:Georgia,serif;cursor:pointer}
+  #stepper .a1{font-size:13px}#stepper .a2{font-size:20px}
+  body.reduced #stepper{display:flex}
+  .hint{margin-top:14px;font-size:13px;color:#6f695c;text-align:center;max-width:390px;line-height:1.5}
+  @media (prefers-reduced-motion: reduce){
+    #hud{transition:none}
+    #handle{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <header>
+    <button class="back" id="backBtn" aria-label="Back to library">‹</button>
+    <div class="book"><b>The Glass Orchard</b><span>Chapter 9</span></div>
+    <button class="aa" id="aaBtn" aria-label="Text size options">A<small>A</small></button>
+  </header>
+  <main id="page">
+    <div id="text">
+      <p>Mara kept the letter folded in her coat pocket for three days before she read it again. The orchard road was empty at that hour, and the glasshouses along it caught what was left of the light.</p>
+      <p>She had promised Tomas she would decide by Friday. Not because Friday meant anything on its own, but because the ferry stopped running on Saturday, and after that the choice would make itself.</p>
+      <p>At the gate she stopped. Someone had left a lantern burning by the toolshed, though no one had worked there since the frost. She lifted it down and carried it with her between the rows.</p>
+      <p>The trees were bare and exact. Under each one, the fallen fruit had frozen where it landed, bright as marbles in the grass.</p>
+      <p>She read the letter once more, slowly this time, and then she knew which road she would take home.</p>
+    </div>
+    <div id="originMark" aria-hidden="true"></div>
+    <div id="handle" role="slider" aria-label="Drag to change text size" aria-valuemin="1" aria-valuemax="9" aria-valuenow="4" tabindex="0">⤢</div>
+    <div id="hud" aria-live="polite"></div>
+  </main>
+  <footer>
+    <div class="meta"><span id="pageMeta">Page 128</span><span id="leftMeta">42 pages left in chapter</span></div>
+    <div class="bar"><i></i></div>
+    <div id="stepper">
+      <button class="a1" id="smaller" aria-label="Smaller text">A</button>
+      <button class="a2" id="larger" aria-label="Larger text">A</button>
+    </div>
+    <div class="controls">
+      <button id="undoBtn" disabled>Undo</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+  </footer>
+</div>
+<p class="hint">Drag the circle at the corner of the text. The page reflows as you drag. Let go back on the dashed circle to cancel.</p>
+<script>
+(function(){
+  var root=document.documentElement, page=document.getElementById('page'),
+      handle=document.getElementById('handle'), hud=document.getElementById('hud'),
+      origin=document.getElementById('originMark'),
+      pageMeta=document.getElementById('pageMeta'), leftMeta=document.getElementById('leftMeta'),
+      undoBtn=document.getElementById('undoBtn'), resetBtn=document.getElementById('resetBtn');
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduced) document.body.classList.add('reduced');
+  var ORIG=18.5, MIN=14.5, MAX=26, committed=ORIG, prev=ORIG, fs=ORIG, dragging=false, startX=0, startY=0, startFs=ORIG, pid=null;
+
+  function step(f){ return Math.max(1, Math.min(9, Math.round((f-MIN)/((MAX-MIN)/8))+1)); }
+  function pagesLeft(f){ return Math.round(42*Math.pow(ORIG/f,1.5)); }
+  function pageNo(f){ return Math.round(128*Math.pow(f/ORIG,0.9)); }
+  function minsLeft(f){ var m=Math.round(96*Math.pow(ORIG/f,1.5)); return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' left in book'; }
+  function placeHandle(){
+    var r=page.getBoundingClientRect();
+    handle.style.left=(r.width-64)+'px'; handle.style.top=(r.height-72)+'px';
+  }
+  function render(f, live){
+    root.style.setProperty('--fs', f.toFixed(1)+'px');
+    handle.setAttribute('aria-valuenow', step(f));
+    pageMeta.textContent='Page '+pageNo(f);
+    leftMeta.textContent=pagesLeft(f)+' pages left in chapter';
+    if(live){
+      var back=Math.abs(f-startFs)<0.7;
+      hud.textContent= back ? 'Release to cancel' : 'Size '+step(f)+' · '+pagesLeft(f)+' pages left · '+minsLeft(f);
+      hud.classList.toggle('cancel', back);
+    }
+  }
+  function showHud(on){ hud.classList.toggle('on', on); }
+  function endDrag(commit){
+    dragging=false; handle.classList.remove('hot'); handle.style.transform=''; origin.classList.remove('on'); showHud(false);
+    if(commit && Math.abs(fs-startFs)>=0.7){ prev=startFs; committed=fs; undoBtn.disabled=false; }
+    else { fs=startFs; committed=fs; }
+    render(fs,false); placeHandle();
+  }
+  handle.addEventListener('pointerdown', function(e){
+    dragging=true; pid=e.pointerId; handle.setPointerCapture(pid);
+    startX=e.clientX; startY=e.clientY; startFs=committed; fs=committed;
+    handle.classList.add('hot');
+    var hr=handle.getBoundingClientRect(), pr=page.getBoundingClientRect();
+    origin.style.left=(hr.left-pr.left+11)+'px'; origin.style.top=(hr.top-pr.top+11)+'px';
+    origin.classList.add('on'); showHud(true); render(fs,true); e.preventDefault();
+  });
+  handle.addEventListener('pointermove', function(e){
+    if(!dragging || e.pointerId!==pid) return;
+    var d=((e.clientX-startX)+(e.clientY-startY))/2; /* diagonal pull: out = larger */
+    fs=Math.max(MIN, Math.min(MAX, startFs + d/14));
+    var tx=Math.max(-22,Math.min(30,(e.clientX-startX)*0.3)), ty=Math.max(-22,Math.min(30,(e.clientY-startY)*0.3));
+    handle.style.transform='translate('+tx+'px,'+ty+'px)';
+    render(fs,true);
+  });
+  handle.addEventListener('pointerup', function(e){ if(dragging && e.pointerId===pid) endDrag(true); });
+  handle.addEventListener('pointercancel', function(){ if(dragging) endDrag(false); });
+  document.addEventListener('keydown', function(e){
+    if(e.key==='Escape' && dragging) endDrag(false);
+    if(document.activeElement===handle && (e.key==='ArrowUp'||e.key==='ArrowRight')){ prev=committed; committed=fs=Math.min(MAX,committed+1.4); undoBtn.disabled=false; render(fs,false); }
+    if(document.activeElement===handle && (e.key==='ArrowDown'||e.key==='ArrowLeft')){ prev=committed; committed=fs=Math.max(MIN,committed-1.4); undoBtn.disabled=false; render(fs,false); }
+  });
+  function stepBy(dir){ prev=committed; committed=fs=Math.max(MIN,Math.min(MAX,committed+dir*1.4)); undoBtn.disabled=false; render(fs,false); }
+  document.getElementById('larger').addEventListener('click', function(){ stepBy(1); });
+  document.getElementById('smaller').addEventListener('click', function(){ stepBy(-1); });
+  document.getElementById('aaBtn').addEventListener('click', function(){ document.body.classList.toggle('reduced'); handle.focus(); });
+  document.getElementById('backBtn').addEventListener('click', function(){ fs=committed=ORIG; prev=ORIG; undoBtn.disabled=true; render(fs,false); });
+  undoBtn.addEventListener('click', function(){ committed=fs=prev; undoBtn.disabled=true; render(fs,false); });
+  resetBtn.addEventListener('click', function(){ dragging=false; handle.style.transform=''; fs=committed=ORIG; prev=ORIG; undoBtn.disabled=true; origin.classList.remove('on'); showHud(false); render(fs,false); placeHandle(); });
+  window.addEventListener('resize', placeHandle);
+  render(committed,false); placeHandle();
+})();
+</script>
+</body>
+</html>

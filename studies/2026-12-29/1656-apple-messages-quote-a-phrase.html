@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Messages — Quote a phrase</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{--blue:#0a84ff;--grey:#e9e9eb;--grey-text:#000;--bg:#fff;--muted:#8e8e93;--green:#34c759}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;background:#f2f2f7;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:22px 12px 28px;color:#000}
+  .intro{max-width:390px;width:100%;margin-bottom:12px}
+  .intro h1{font-size:17px;font-weight:700;letter-spacing:-.02em}
+  .intro p{font-size:13.5px;line-height:1.45;color:#3a3a3c;margin-top:4px}
+  .phone{width:390px;max-width:100%;background:var(--bg);border-radius:44px;box-shadow:0 18px 50px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.08);overflow:hidden;display:flex;flex-direction:column;height:760px;max-height:86vh;position:relative}
+  /* header */
+  .status{display:flex;justify-content:space-between;padding:12px 22px 4px;font-size:14px;font-weight:600}
+  .header{display:flex;align-items:center;gap:8px;padding:6px 12px 10px;border-bottom:.5px solid #d1d1d6;background:rgba(249,249,249,.96)}
+  .chev{color:var(--blue);font-size:22px;line-height:1;padding:4px}
+  .avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(145deg,#aeb6bf,#8e97a3);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;margin:0 auto}
+  .head-center{flex:1;text-align:center}
+  .head-name{font-size:13px;font-weight:600;margin-top:2px}
+  .head-name span{color:var(--muted);font-weight:400}
+  .video{color:var(--blue);font-size:19px;padding:6px}
+  /* thread */
+  .thread{flex:1;overflow-y:auto;padding:14px 14px 8px;display:flex;flex-direction:column;gap:3px;scroll-behavior:smooth}
+  .day{text-align:center;color:var(--muted);font-size:11.5px;margin:2px 0 10px}
+  .row{display:flex;margin-top:6px}
+  .row.me{justify-content:flex-end}
+  .bubble{max-width:74%;padding:8px 12px 9px;border-radius:19px;font-size:16px;line-height:1.32;letter-spacing:-.01em;position:relative;word-wrap:break-word}
+  .them .bubble{background:var(--grey);color:var(--grey-text);border-bottom-left-radius:4px}
+  .me .bubble{background:var(--blue);color:#fff;border-bottom-right-radius:4px}
+  .me .bubble.greyb{background:#e9e9eb;color:#000}
+  .hint{font-size:12px;color:var(--muted);text-align:center;margin:10px 18px 2px;line-height:1.4;transition:opacity .3s}
+  .hint.gone{opacity:0}
+  /* target bubble words */
+  #target{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+  #target .w{border-radius:4px;padding:1px 0}
+  #target .w.sel{background:#0a84ff;color:#fff;box-shadow:0 0 0 1px #0a84ff}
+  #target.pulling .w.sel{background:#0a84ff}
+  /* sent quote inside bubble */
+  .sent-quote{display:block;background:rgba(255,255,255,.22);border-left:3px solid rgba(255,255,255,.9);border-radius:6px;padding:5px 8px;font-size:13.5px;line-height:1.3;margin-bottom:5px;color:#fff}
+  .sent-quote b{display:block;font-size:11px;font-weight:600;opacity:.85}
+  /* floating chip */
+  #chip{position:absolute;z-index:30;max-width:250px;background:#0a84ff;color:#fff;font-size:14.5px;line-height:1.3;padding:8px 11px;border-radius:15px;box-shadow:0 10px 28px rgba(10,132,255,.4);pointer-events:none;opacity:0;transform:scale(.96);left:0;top:0}
+  #chip.show{opacity:1}
+  /* connector */
+  #wire{position:absolute;inset:0;z-index:25;pointer-events:none;width:100%;height:100%}
+  #wire path{stroke:#0a84ff;stroke-width:2;fill:none;stroke-dasharray:1 6;stroke-linecap:round;opacity:0}
+  #wire path.on{opacity:.75}
+  /* composer */
+  .composer-wrap{border-top:.5px solid #d1d1d6;background:#f9f9f9;padding:8px 10px 18px;transition:background .2s, box-shadow .2s}
+  .composer-wrap.armed{background:#e8f2ff;box-shadow:inset 0 0 0 2px var(--blue)}
+  .quotebox{display:none;background:#fff;border:.5px solid #d1d1d6;border-left:3px solid var(--blue);border-radius:10px;padding:7px 34px 7px 10px;margin-bottom:7px;position:relative;font-size:13.5px;line-height:1.35;color:#3a3a3c}
+  .quotebox.show{display:block}
+  .quotebox b{display:block;color:#000;font-size:12px}
+  .quotebox button{position:absolute;right:6px;top:6px;width:22px;height:22px;border:0;border-radius:50%;background:#e9e9eb;color:#636366;font-size:14px;line-height:22px;cursor:pointer}
+  .composer{display:flex;align-items:flex-end;gap:7px}
+  .plus{width:32px;height:32px;border-radius:50%;background:#e9e9eb;color:#8e8e93;border:0;font-size:20px;flex:none}
+  .field{flex:1;display:flex;align-items:flex-end;border:1px solid #c7c7cc;border-radius:19px;background:#fff;padding:6px 6px 6px 12px;min-height:36px}
+  .field input{flex:1;border:0;outline:0;font:inherit;font-size:16px;background:transparent}
+  .field input::placeholder{color:#c7c7cc}
+  #send{width:28px;height:28px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:16px;line-height:28px;flex:none;cursor:pointer;opacity:.35}
+  #send.ready{opacity:1}
+  .controls{display:flex;gap:8px;justify-content:center;margin-top:14px}
+  .controls button{font:inherit;font-size:13px;font-weight:600;border:1px solid #d1d1d6;background:#fff;border-radius:999px;padding:8px 14px;cursor:pointer}
+  .note{max-width:390px;font-size:12px;color:#6e6e73;line-height:1.45;margin-top:10px;text-align:center;padding:0 8px}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+  }
+</style>
+</head>
+<body>
+  <div class="intro">
+    <h1>Messages — reply to just one phrase</h1>
+    <p>Drag across part of Dana&rsquo;s long message, then keep pulling it down into the reply box. Let go there to quote only that part. Pull it back up, or let go anywhere else, to cancel.</p>
+  </div>
+
+  <div class="phone" id="phone">
+    <div class="status"><span>4:56</span><span>5G&nbsp;&nbsp;▰▰▰</span></div>
+    <div class="header">
+      <div class="chev">‹</div>
+      <div class="head-center"><div class="avatar">DK</div><div class="head-name">Dana Kowalski <span>›</span></div></div>
+      <div class="video">▣</div>
+    </div>
+
+    <div class="thread" id="thread">
+      <div class="day">Today 4:41 PM</div>
+      <div class="row them"><div class="bubble">Are we still good for this weekend?</div></div>
+      <div class="row me"><div class="bubble">Yes! Just send me the plan in one go</div></div>
+      <div class="row them"><div class="bubble" id="target" aria-label="Dana's plan message. Drag across words to select a phrase."></div></div>
+      <div class="row me"><div class="bubble">Got it, give me a sec</div></div>
+      <div class="hint" id="hint">Drag across the words you mean — for example &ldquo;dinner is at 7&rdquo; — then pull down.</div>
+      <div id="sentAnchor"></div>
+    </div>
+
+    <svg id="wire" aria-hidden="true"><path id="wirePath" d=""/></svg>
+    <div id="chip"></div>
+
+    <div class="composer-wrap" id="composerWrap">
+      <div class="quotebox" id="quotebox"><b>Dana Kowalski</b><span id="quoteText"></span><button id="quoteClose" aria-label="Remove quote">×</button></div>
+      <div class="composer">
+        <button class="plus" aria-label="Add">+</button>
+        <div class="field"><input id="replyInput" type="text" placeholder="iMessage" autocomplete="off"><button id="send" aria-label="Send">↑</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls"><button id="resetBtn">Reset / replay</button><button id="exampleBtn">Select an example phrase</button></div>
+  <p class="note">Reduced motion: tap the first word, then the last word of the phrase, then tap the reply box to attach it. Sending works too — type a reply and tap the blue arrow. Tap × on the quote to remove it before sending.</p>
+
+<script>
+(function(){
+  const target=document.getElementById('target');
+  const chip=document.getElementById('chip');
+  const phone=document.getElementById('phone');
+  const wrap=document.getElementById('composerWrap');
+  const quotebox=document.getElementById('quotebox');
+  const quoteText=document.getElementById('quoteText');
+  const input=document.getElementById('replyInput');
+  const sendBtn=document.getElementById('send');
+  const hint=document.getElementById('hint');
+  const thread=document.getElementById('thread');
+  const wirePath=document.getElementById('wirePath');
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const sentence="Okay full plan: flight lands at 4:20, we drop bags at the hotel, dinner is at 7 near the museum, and tickets are at 9 tomorrow morning, so can you book a cab for 8:30?";
+  const words=sentence.split(' ');
+  target.innerHTML=words.map((w,i)=>'<span class="w" data-i="'+i+'">'+w+'</span>').join(' ');
+  const spans=[...target.querySelectorAll('.w')];
+
+  let startIdx=null,endIdx=null,selecting=false,pulling=false,committed='',tapStart=null;
+  let startY=0,curX=0,curY=0,pullStartRect=null;
+
+  function range(){ if(startIdx===null||endIdx===null) return null; return [Math.min(startIdx,endIdx),Math.max(startIdx,endIdx)]; }
+  function selectedText(){ const r=range(); if(!r) return ''; return words.slice(r[0],r[1]+1).join(' '); }
+  function paint(){ const r=range(); spans.forEach((s,i)=>s.classList.toggle('sel', !!r && i>=r[0] && i<=r[1])); }
+  function clearSelection(){ startIdx=endIdx=null; paint(); hideChip(); }
+  function hideChip(){ chip.classList.remove('show'); wirePath.classList.remove('on'); wrap.classList.remove('armed'); pulling=false; target.classList.remove('pulling'); }
+  function wordFromPoint(x,y){ const el=document.elementFromPoint(x,y); if(el&&el.classList&&el.classList.contains('w')) return +el.dataset.i; 
+    // fall back to nearest span
+    let best=null,bd=1e9; spans.forEach(s=>{const r=s.getBoundingClientRect(); const d=Math.hypot(x-(r.left+r.width/2),y-(r.top+r.height/2)); if(d<bd){bd=d;best=+s.dataset.i;}}); return best; }
+  function phonePos(x,y){ const r=phone.getBoundingClientRect(); return [x-r.left,y-r.top]; }
+  function overComposer(y){ const r=wrap.getBoundingClientRect(); return y > r.top-46; }
+  function updateChip(x,y){
+    const [px,py]=phonePos(x,y); chip.style.left=Math.min(Math.max(px-20,8),phone.offsetWidth-chip.offsetWidth-8)+'px'; chip.style.top=(py-46)+'px';
+    const tr=target.getBoundingClientRect(), pr=phone.getBoundingClientRect();
+    const sx=tr.left-pr.left+36, sy=tr.top-pr.top+tr.height-6;
+    wirePath.setAttribute('d','M '+sx+' '+sy+' C '+sx+' '+(sy+50)+', '+px+' '+(py-60)+', '+(px+18)+' '+(py-8));
+    wirePath.classList.add('on');
+  }
+  function commit(){
+    committed=selectedText(); if(!committed) return;
+    quoteText.textContent='\u201C'+committed+'\u201D'; quotebox.classList.add('show'); hideChip(); hint.classList.add('gone');
+    input.focus(); refreshSend();
+  }
+  function cancelPull(){ // animate / snap back conceptually: just hide and keep or clear selection depending on return-to-origin
+    hideChip();
+  }
+  function refreshSend(){ sendBtn.classList.toggle('ready', !!input.value.trim()); }
+
+  // Pointer gesture: select, then pull in same press, or pull an existing selection in a second press
+  target.addEventListener('pointerdown', e=>{
+    const idx=wordFromPoint(e.clientX,e.clientY); if(idx===null) return;
+    e.preventDefault(); target.setPointerCapture(e.pointerId);
+    const r=range();
+    if(r && idx>=r[0] && idx<=r[1] && committed!==selectedText()){
+      pulling=true; selecting=false; // second press on selection = pull it
+    } else {
+      selecting=true; pulling=false; startIdx=idx; endIdx=idx; paint();
+    }
+    startY=e.clientY; curX=e.clientX; curY=e.clientY;
+    if(reduced){ tapStart=idx; }
+  });
+  target.addEventListener('pointermove', e=>{
+    if(!selecting && !pulling) return;
+    curX=e.clientX; curY=e.clientY;
+    if(selecting){
+      const idx=wordFromPoint(e.clientX,e.clientY); if(idx!==null){ endIdx=idx; paint(); }
+      if(e.clientY-startY>52 && selectedText()){ selecting=false; pulling=true; target.classList.add('pulling'); chip.textContent=selectedText(); chip.classList.add('show'); }
+    }
+    if(pulling){
+      chip.textContent=selectedText(); chip.classList.add('show'); updateChip(e.clientX,e.clientY);
+      wrap.classList.toggle('armed', overComposer(e.clientY));
+    }
+  });
+  function finish(e){
+    if(reduced && tapStart!==null && !pulling){
+      // tap mode handled by click on composer; keep selection
+      selecting=false; return;
+    }
+    if(pulling){
+      if(overComposer(e.clientY)) commit(); else { cancelPull(); /* selection stays, so user can pull again or drag back */ }
+    }
+    selecting=false;
+  }
+  target.addEventListener('pointerup', finish);
+  target.addEventListener('pointercancel', ()=>{ selecting=false; cancelPull(); });
+
+  // Reduced-motion / tap fallback: tap composer to attach a tapped range
+  wrap.addEventListener('click', e=>{
+    if(reduced && selectedText() && !quotebox.classList.contains('show') && e.target!==document.getElementById('quoteClose')) commit();
+  });
+  document.getElementById('quoteClose').addEventListener('click', e=>{
+    e.stopPropagation(); committed=''; quotebox.classList.remove('show'); clearSelection(); refreshSend(); input.focus();
+  });
+  input.addEventListener('input', refreshSend);
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter') doSend(); });
+  sendBtn.addEventListener('click', doSend);
+  function doSend(){
+    const text=input.value.trim(); if(!text) return;
+    const row=document.createElement('div'); row.className='row me';
+    const b=document.createElement('div'); b.className='bubble';
+    if(committed){ const q=document.createElement('span'); q.className='sent-quote'; q.innerHTML='<b>Dana Kowalski</b>'; q.appendChild(document.createTextNode('\u201C'+committed+'\u201D')); b.appendChild(q); }
+    b.appendChild(document.createTextNode(text)); row.appendChild(b);
+    document.getElementById('sentAnchor').appendChild(row);
+    input.value=''; committed=''; quotebox.classList.remove('show'); clearSelection(); refreshSend();
+    thread.scrollTop=thread.scrollHeight;
+  }
+  document.getElementById('exampleBtn').addEventListener('click', ()=>{
+    // "dinner is at 7" are words: find them
+    const i=words.findIndex((w,ix)=>words.slice(ix,ix+4).join(' ')==='dinner is at 7');
+    if(i>=0){ startIdx=i; endIdx=i+3; paint(); hint.classList.remove('gone'); hint.textContent='Now press the highlighted words and pull them down into the reply box.'; }
+  });
+  document.getElementById('resetBtn').addEventListener('click', ()=>{
+    document.getElementById('sentAnchor').innerHTML=''; input.value=''; committed=''; quotebox.classList.remove('show'); clearSelection(); refreshSend();
+    hint.classList.remove('gone'); hint.textContent='Drag across the words you mean — for example \u201Cdinner is at 7\u201D — then pull down.'; thread.scrollTop=0;
+  });
+  refreshSend();
+})();
+</script>
+</body>
+</html>

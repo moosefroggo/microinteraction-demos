@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Maps — Departure time</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --blue:#1a73e8;--blue-dark:#1765cc;--blue-tint:#e8f0fe;
+    --ink:#202124;--ink2:#3c4043;--mut:#5f6368;--faint:#80868b;--hair:#e8eaed;
+    --line:#dadce0;--green:#188038;--orange:#e8710a;--red:#d93025;
+    --tg:#34a853;--ty:#f9ab00;--tr:#d93025;--pin-red:#ea4335;
+  }
+  body{font-family:Roboto,-apple-system,"Segoe UI",Arial,system-ui,sans-serif;background:#e2e2e6;color:var(--ink);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:26px 12px 30px}
+
+  /* ---------- iPhone device ---------- */
+  .device{position:relative;padding:11px;border-radius:56px;background:linear-gradient(150deg,#434448,#1b1c1f 45%,#333438);box-shadow:0 34px 64px rgba(20,20,25,.38),0 6px 18px rgba(20,20,25,.28),inset 0 0 0 1.5px rgba(255,255,255,.22),inset 0 0 5px rgba(0,0,0,.85)}
+  .hw{position:absolute;width:4px;background:linear-gradient(90deg,#101112,#3c3d40);z-index:0}
+  .hw-action{left:-3px;top:178px;height:32px;border-radius:3px 0 0 3px}
+  .hw-volup{left:-3px;top:228px;height:58px;border-radius:3px 0 0 3px}
+  .hw-voldn{left:-3px;top:296px;height:58px;border-radius:3px 0 0 3px}
+  .hw-power{right:-3px;top:238px;height:92px;border-radius:0 3px 3px 0;background:linear-gradient(270deg,#101112,#3c3d40)}
+  .phone{width:390px;height:844px;background:#fff;border-radius:46px;overflow:hidden;display:flex;flex-direction:column;position:relative;z-index:1}
+
+  /* ---------- Dynamic Island + home indicator ---------- */
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:112px;height:31px;border-radius:20px;background:#000;z-index:60;pointer-events:none}
+  .island::after{content:"";position:absolute;right:12px;top:50%;transform:translateY(-50%);width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#2c3e55 0 2px,#0a0f16 60%,#000)}
+  .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(0,0,0,.85);z-index:60;pointer-events:none}
+
+  /* ---------- Status bar (iOS) ---------- */
+  .statusbar{position:absolute;top:0;left:0;right:0;height:54px;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:5px 30px 0 34px;pointer-events:none;font-family:-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif}
+  .statusbar .clock{font-size:15px;font-weight:600;letter-spacing:.1px;color:var(--ink)}
+  .statusbar .sicons{display:flex;align-items:center;gap:6px;color:var(--ink)}
+
+  /* ---------- Directions header (flush white block) ---------- */
+  .dirhead{display:flex;background:#fff;padding:58px 8px 4px 2px;position:relative;z-index:4}
+  .rail-back{width:38px;flex:none;display:flex;justify-content:center}
+  .rail-icons{width:26px;flex:none;display:flex;flex-direction:column;align-items:center}
+  .rail-icons .icell{height:42px;display:flex;align-items:center;justify-content:center}
+  .rail-icons .dots{height:8px;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
+  .rail-icons .dots i{width:3px;height:3px;border-radius:50%;background:#9aa0a6;display:block}
+  .origin-dot{width:10px;height:10px;border-radius:50%;background:var(--blue)}
+  .dir-fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+  .field{height:42px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;padding:0 12px;font-size:15.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff}
+  .rail-side{width:40px;flex:none;display:flex;flex-direction:column;align-items:center}
+  .rail-side .scell{height:42px;display:flex;align-items:center;justify-content:center}
+  .rail-side .sgap{height:8px}
+  .iconbtn{width:38px;height:38px;border-radius:50%;border:0;background:none;color:var(--mut);cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}
+  .iconbtn:active{background:#f1f3f4}
+
+  /* ---------- Mode row ---------- */
+  .modes{display:flex;align-items:center;background:#fff;padding:6px 12px 10px;gap:4px;position:relative;z-index:4}
+  .mode{display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:16px;border:0;background:none;cursor:pointer;color:var(--mut);font-family:inherit;font-size:14px;font-weight:500;white-space:nowrap}
+  .mode.sel{background:var(--blue-tint);color:var(--blue)}
+  .mode:active{background:#f1f3f4}
+  .mode.sel:active{background:var(--blue-tint)}
+
+  /* ---------- Map ---------- */
+  .map{position:relative;flex:1;background:#f8f9fa;overflow:hidden}
+  .map>svg.mapart{position:absolute;inset:0;width:100%;height:100%}
+  .mapbtn{position:absolute;right:12px;width:40px;height:40px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 6px rgba(60,64,67,.3);cursor:pointer;z-index:3;display:flex;align-items:center;justify-content:center;color:var(--ink2)}
+  .mapbtn:active{background:#f8f9fa}
+  .glogo{position:absolute;left:10px;bottom:8px;z-index:2;font-size:14px;font-weight:500;color:#5f6368;opacity:.8;pointer-events:none;letter-spacing:-.2px}
+
+  /* ---------- Bottom sheet ---------- */
+  .sheet{background:#fff;border-radius:16px 16px 0 0;position:relative;z-index:5;padding:14px 16px 32px;box-shadow:0 -1px 8px rgba(60,64,67,.18)}
+  .dur{font-size:20px;font-weight:500;letter-spacing:-.1px}
+  .sub{font-size:13.5px;color:var(--mut);margin-top:3px}
+  .actions{display:flex;gap:8px;margin-top:14px;align-items:center}
+  .start{background:var(--blue);color:#fff;border:0;border-radius:20px;height:40px;padding:0 20px 0 16px;font-size:15px;font-weight:500;cursor:pointer;display:flex;gap:7px;align-items:center;font-family:inherit}
+  .start:active{background:var(--blue-dark)}
+  .pillbtn{height:40px;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--blue);font-size:14.5px;font-weight:500;cursor:pointer;display:flex;gap:6px;align-items:center;padding:0 15px;font-family:inherit}
+  .pillbtn:active{background:#f8f9fa}
+  .pillbtn.pinned{color:var(--blue-dark);border-color:var(--blue);background:var(--blue-tint)}
+
+  /* ---------- Toast ---------- */
+  .toast{position:absolute;left:50%;bottom:118px;transform:translateX(-50%) translateY(6px);background:#202124;color:#fff;font-size:13px;padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .18s ease,transform .18s ease;pointer-events:none;z-index:15;white-space:nowrap}
+  .toast.show{opacity:.94;transform:translateX(-50%)}
+
+  /* ---------- Scrim + bottom sheets (menu / picker) ---------- */
+  .scrim{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s ease;z-index:8}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .bsheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;transform:translateY(106%);transition:transform .26s cubic-bezier(.2,0,0,1);z-index:9;box-shadow:0 -2px 12px rgba(60,64,67,.25)}
+  .bsheet.on{transform:none}
+  .mrow{display:flex;gap:20px;align-items:center;width:100%;padding:0 20px;height:56px;background:none;border:0;font-family:inherit;font-size:16px;color:var(--ink);cursor:pointer;text-align:left}
+  .mrow:active{background:#f1f3f4}
+  .mrow svg{color:var(--mut);flex:none}
+  .menu{padding:8px 0 28px}
+
+  /* Picker tabs */
+  .ptabs{display:flex}
+  .ptab{flex:1;text-align:center;padding:15px 0 11px;font-family:inherit;font-size:15px;font-weight:500;color:var(--ink);background:none;border:0;position:relative;cursor:pointer}
+  .ptab.on{color:var(--blue)}
+  .ptab.on::after{content:"";position:absolute;left:16%;right:16%;bottom:0;height:3px;border-radius:2px 2px 0 0;background:var(--blue)}
+
+  /* Wheels */
+  .wheels{display:flex;padding:8px 10px 2px;position:relative}
+  .band{position:absolute;left:10px;right:10px;top:50%;transform:translateY(-50%);height:44px;background:#f1f3f4;border-radius:8px;z-index:0}
+  .wcol{position:relative;z-index:1;height:190px;overflow:hidden;touch-action:none;cursor:grab;outline:none;border-radius:8px}
+  .wcol:active{cursor:grabbing}
+  .wcol.date{flex:1.55}.wcol.hour{flex:.85}.wcol.min{flex:.85}.wcol.ampm{flex:.8}
+  .wrow{height:38px;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--ink);white-space:nowrap;user-select:none;-webkit-user-select:none}
+  .wcol.date .wrow{justify-content:flex-start;padding-left:16px}
+  .wrow.sel{font-size:20px}
+
+  /* Study scrubber, living inside the picker sheet */
+  .pkprev{display:flex;align-items:baseline;justify-content:space-between;padding:10px 20px 0;min-height:26px}
+  .pkprev .when{font-size:15.5px;font-weight:500}
+  .pkprev .arr{font-size:13.5px;color:var(--mut)}
+  .scrub{padding:4px 20px 0}
+  .track-wrap{padding:20px 2px 4px;touch-action:none}
+  .track{position:relative;height:6px;border-radius:3px;background:linear-gradient(90deg,#34a853 0%,#34a853 22%,#f9ab00 48%,#d93025 62%,#f9ab00 82%,#34a853 100%);cursor:pointer}
+  .fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:rgba(32,33,36,.16);pointer-events:none}
+  .thumb{position:absolute;top:50%;left:0;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid var(--blue);box-shadow:0 1px 5px rgba(60,64,67,.4);transform:translate(-50%,-50%);cursor:grab;touch-action:none;outline:none}
+  .thumb::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--blue)}
+  .thumb.grabbing{cursor:grabbing;transform:translate(-50%,-50%) scale(1.15)}
+  .thumb:focus-visible{box-shadow:0 0 0 5px rgba(26,115,232,.25)}
+  .bubble{position:absolute;bottom:22px;left:0;transform:translateX(-50%) translateY(3px);background:var(--blue);color:#fff;font-size:12.5px;font-weight:500;padding:5px 9px;border-radius:12px;white-space:nowrap;opacity:0;transition:opacity .15s ease,transform .15s ease;pointer-events:none}
+  .bubble.show{opacity:1;transform:translateX(-50%)}
+  .ticks{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut);margin-top:8px;padding:0 1px}
+  .pkfoot{display:flex;border-top:1px solid var(--hair);margin-top:14px;padding-bottom:20px}
+  .pkfoot button{flex:1;height:54px;background:none;border:0;font-family:inherit;font-size:14px;font-weight:500;letter-spacing:.6px;cursor:pointer;text-transform:uppercase}
+  .pkfoot .cancel{color:var(--ink);border-right:1px solid var(--hair)}
+  .pkfoot .done{color:var(--blue)}
+  .pkfoot button:active{background:#f8f9fa}
+
+  /* Page controls */
+  .below{margin-top:16px;display:flex;gap:10px;align-items:center}
+  .reset{background:#fff;border:1px solid #dadce0;color:#3c4043;border-radius:18px;padding:8px 16px;font-size:13.5px;cursor:pointer;box-shadow:0 1px 3px rgba(60,64,67,.15);font-family:inherit}
+  .below span{font-size:12.5px;color:#5f6368}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{transition:none !important;animation:none !important}
+    .thumb.grabbing{transform:translate(-50%,-50%)}
+  }
+</style>
+</head>
+<body>
+<div class="device">
+  <div class="hw hw-action" aria-hidden="true"></div>
+  <div class="hw hw-volup" aria-hidden="true"></div>
+  <div class="hw hw-voldn" aria-hidden="true"></div>
+  <div class="hw hw-power" aria-hidden="true"></div>
+<div class="phone" id="phone">
+  <div class="island" aria-hidden="true"></div>
+  <div class="home-ind" aria-hidden="true"></div>
+
+  <!-- Status bar -->
+  <div class="statusbar" aria-hidden="true">
+    <span class="clock">2:36</span>
+    <span class="sicons">
+      <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 24 18" fill="currentColor"><path d="M12 13.2 2.6 5.9A15.5 15.5 0 0 1 12 2a15.5 15.5 0 0 1 9.4 3.9L12 13.2zM12 8.6 6.4 4.3A11 11 0 0 1 12 2.6a11 11 0 0 1 5.6 1.7L12 8.6z" opacity=".95" transform="translate(0,1)"/><circle cx="12" cy="15" r="2"/></svg>
+      <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.5" y="0.5" width="21" height="11" rx="3" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="1.6" fill="currentColor"/><path d="M23.5 4v4a2.2 2.2 0 0 0 0-4z" fill="currentColor" opacity=".5"/></svg>
+    </span>
+  </div>
+
+  <!-- Directions header -->
+  <div class="dirhead">
+    <div class="rail-back">
+      <button class="iconbtn" id="backBtn" aria-label="Back">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+      </button>
+    </div>
+    <div class="rail-icons" aria-hidden="true">
+      <div class="icell"><span class="origin-dot"></span></div>
+      <div class="dots"><i></i><i></i></div>
+      <div class="icell">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="#d93025"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+      </div>
+    </div>
+    <div class="dir-fields">
+      <div class="field" id="originField">Your location</div>
+      <div class="field" id="destField">Central Public Library</div>
+    </div>
+    <div class="rail-side">
+      <div class="scell">
+        <button class="iconbtn" id="moreBtn" aria-label="More options">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm6 2a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
+        </button>
+      </div>
+      <div class="sgap"></div>
+      <div class="scell">
+        <button class="iconbtn" id="swapBtn" aria-label="Swap origin and destination">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 17.01V11c0-.55-.45-1-1-1s-1 .45-1 1v6.01H11.79c-.45 0-.67.54-.35.85L15.65 22a.5.5 0 0 0 .7 0l4.21-4.15c.32-.31.1-.85-.35-.85H16zM8 6.99V13c0 .55.45 1 1 1s1-.45 1-1V6.99h2.21c.45 0 .67-.54.35-.85L8.35 2a.5.5 0 0 0-.7 0L3.44 6.15c-.32.31-.1.85.35.85H8z" transform="translate(-1,0)"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode row -->
+  <div class="modes" role="tablist" aria-label="Transport mode">
+    <button class="mode sel" data-mode="drive" role="tab" aria-selected="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM5 11l1.5-4.5h11L19 11H5z"/></svg>
+      <span id="driveTime">18 min</span>
+    </button>
+    <button class="mode" data-mode="transit" role="tab" aria-selected="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h2.23l2.07-2h3.4l2.07 2H18v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3.5-6H6V6h5v5zm5.5 6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm1.5-6h-5V6h5v5z"/></svg>
+      <span>42 min</span>
+    </button>
+    <button class="mode" data-mode="walk" role="tab" aria-selected="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9.8 8.9 7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6a2 2 0 0 0-1.7-1 2 2 0 0 0-1.2.4L6 9.5V15h2v-4.7l1.8-1.4z"/></svg>
+      <span>1 hr 38</span>
+    </button>
+    <button class="mode" data-mode="bike" role="tab" aria-selected="false">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.4"/><circle cx="18.5" cy="16.5" r="3.4"/><path d="M5.5 16.5 9.8 9h4.4l4.3 7.5M9.8 9 12 16.5h6.5M14.2 9l-1.2-2.2h-2"/></svg>
+      <span>31 min</span>
+    </button>
+  </div>
+
+  <!-- Map -->
+  <div class="map">
+    <svg class="mapart" viewBox="0 0 390 470" preserveAspectRatio="none" aria-hidden="true">
+      <rect width="390" height="470" fill="#f8f9fa"/>
+      <!-- building footprints -->
+      <g fill="#e8eaed">
+        <rect x="16" y="126" width="20" height="14"/><rect x="40" y="146" width="14" height="18"/>
+        <rect x="84" y="124" width="24" height="20"/><rect x="164" y="128" width="18" height="24"/>
+        <rect x="188" y="150" width="18" height="14"/><rect x="16" y="204" width="16" height="22"/>
+        <rect x="88" y="206" width="28" height="16"/><rect x="166" y="204" width="22" height="26"/>
+        <rect x="20" y="286" width="26" height="18"/><rect x="86" y="290" width="18" height="24"/>
+        <rect x="164" y="288" width="26" height="20"/><rect x="236" y="286" width="24" height="22"/>
+        <rect x="18" y="368" width="22" height="20"/><rect x="236" y="204" width="26" height="18"/>
+        <rect x="238" y="126" width="22" height="24"/><rect x="30" y="60" width="26" height="18"/>
+        <rect x="120" y="56" width="20" height="22"/><rect x="240" y="58" width="28" height="16"/>
+      </g>
+      <!-- park -->
+      <path d="M0,470 L0,398 L150,398 C168,430 172,448 176,470 Z" fill="#c8e6c9"/>
+      <path d="M14,452 a10,8 0 1,1 20,0 a10,8 0 1,1 -20,0 M52,438 a9,7 0 1,1 18,0 a9,7 0 1,1 -18,0 M104,446 a10,8 0 1,1 20,0 a10,8 0 1,1 -20,0" fill="#a5d6a7" opacity=".7"/>
+      <!-- river -->
+      <path d="M316,0 C330,70 306,140 322,205 C336,262 356,320 348,390 C344,424 350,448 356,470 L390,470 L390,0 Z" fill="#aad3df"/>
+      <!-- minor roads -->
+      <g stroke="#ffffff" stroke-width="7" fill="none">
+        <path d="M0,143 H316"/><path d="M0,225 H322"/><path d="M0,307 H348"/><path d="M0,385 H344"/>
+        <path d="M68,20 V470"/><path d="M148,20 V470"/><path d="M220,20 V398"/><path d="M296,20 V330"/>
+        <path d="M0,62 H318"/>
+      </g>
+      <g stroke="#e8eaed" stroke-width="2" fill="none">
+        <path d="M0,184 H318"/><path d="M0,266 H336"/><path d="M0,346 H348"/>
+        <path d="M108,20 V470"/><path d="M184,20 V440"/><path d="M258,20 V360"/><path d="M0,103 H314"/>
+      </g>
+      <!-- highway -->
+      <path d="M0,470 C90,420 150,392 226,352 C286,320 320,300 352,262" fill="none" stroke="#ffffff" stroke-width="12"/>
+      <path d="M0,470 C90,420 150,392 226,352 C286,320 320,300 352,262" fill="none" stroke="#f9e29c" stroke-width="8"/>
+      <path d="M0,470 C90,420 150,392 226,352 C286,320 320,300 352,262" fill="none" stroke="#fff" stroke-width="1.2" stroke-dasharray="8 7" opacity=".7"/>
+      <!-- road labels -->
+      <g font-family="Roboto,Arial,sans-serif" fill="#9aa0a6">
+        <text x="86" y="139" font-size="9.5">Maple St</text>
+        <text x="160" y="221" font-size="9.5">5th Ave</text>
+        <text x="14" y="303" font-size="9.5">Congress Ave</text>
+        <text x="330" y="120" font-size="10" fill="#7ba7bc" transform="rotate(84 330 120)">Willow Creek</text>
+        <text x="34" y="424" font-size="10" fill="#5da75d">Riverside Park</text>
+        <text x="238" y="330" font-size="9" transform="rotate(-38 238 330)" fill="#9a7b1e">Riverside Dr</text>
+      </g>
+      <!-- highway shield -->
+      <g transform="translate(196,378)">
+        <rect x="-11" y="-8" width="22" height="16" rx="4" fill="#fff" stroke="#9aa0a6" stroke-width="1"/>
+        <text y="3.5" text-anchor="middle" font-size="9" font-weight="500" fill="#3c4043" font-family="Roboto,Arial,sans-serif">290</text>
+      </g>
+      <!-- POI markers -->
+      <g>
+        <circle cx="182" cy="252" r="3.4" fill="#f29900"/><circle cx="96" cy="330" r="3.4" fill="#e8710a"/>
+        <circle cx="238" cy="150" r="3.4" fill="#1e8e3e"/>
+        <text x="190" y="255" font-size="9.5" fill="#5f6368" font-family="Roboto,Arial,sans-serif">Elm Street Café</text>
+        <text x="104" y="333" font-size="9.5" fill="#5f6368" font-family="Roboto,Arial,sans-serif">City Market</text>
+      </g>
+
+      <!-- alternate route -->
+      <path d="M86,404 C86,330 96,262 148,246 L220,246 C262,246 282,214 296,168" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+      <path d="M86,404 C86,330 96,262 148,246 L220,246 C262,246 282,214 296,168" fill="none" stroke="#80868b" stroke-width="5.5" stroke-linecap="round"/>
+      <g transform="translate(232,234)">
+        <rect x="-28" y="-17" width="56" height="34" rx="9" fill="#fff" stroke="#dadce0"/>
+        <text y="-1" text-anchor="middle" font-size="11.5" font-weight="500" fill="#3c4043" font-family="Roboto,Arial,sans-serif">24 min</text>
+        <text y="12" text-anchor="middle" font-size="9" fill="#80868b" font-family="Roboto,Arial,sans-serif">No tolls</text>
+      </g>
+
+      <!-- main route: white casing, blue base, traffic segments -->
+      <path d="M86,404 C86,318 104,240 150,222 C196,204 236,206 258,178 C276,155 288,138 296,118" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/>
+      <path d="M86,404 C86,318 104,240 150,222 C196,204 236,206 258,178 C276,155 288,138 296,118" fill="none" stroke="#1a73e8" stroke-width="8" stroke-linecap="round"/>
+      <path id="seg1" d="M86,404 C86,356 92,300 108,262" fill="none" stroke="#34a853" stroke-width="8" stroke-linecap="round"/>
+      <path id="seg2" d="M108,262 C122,238 134,228 150,222 C196,204 236,206 258,178" fill="none" stroke="#34a853" stroke-width="8" stroke-linecap="round"/>
+      <path id="seg3" d="M258,178 C276,155 288,138 296,118" fill="none" stroke="#34a853" stroke-width="8" stroke-linecap="round"/>
+
+      <!-- route duration pill (blue, on the route) -->
+      <g transform="translate(140,300)">
+        <rect x="-30" y="-12" width="60" height="24" rx="12" fill="#1a73e8"/>
+        <text id="routeEta" y="4.5" text-anchor="middle" font-size="12" font-weight="500" fill="#ffffff" font-family="Roboto,Arial,sans-serif">18 min</text>
+      </g>
+
+      <!-- origin dot -->
+      <circle cx="86" cy="404" r="17" fill="#1a73e8" opacity=".18"/>
+      <circle cx="86" cy="404" r="8" fill="#1a73e8" stroke="#fff" stroke-width="3"/>
+      <!-- destination pin -->
+      <g transform="translate(296,118)">
+        <path d="M0,2 C-9,-8 -11,-13 -11,-19 A11,11 0 1,1 11,-19 C11,-13 9,-8 0,2Z" fill="#ea4335"/>
+        <circle cy="-19" r="4.6" fill="#b3140c"/>
+      </g>
+      <text x="288" y="86" font-size="10.5" font-weight="500" fill="#3c4043" text-anchor="end" font-family="Roboto,Arial,sans-serif">Central Public Library</text>
+    </svg>
+
+    <button class="mapbtn" id="layersBtn" style="top:12px" aria-label="Layers">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 1.8 8.6 12 14.7l10.2-6.1L12 2.5zM3.6 12.9l-1.8 1.1L12 20.1l10.2-6.1-1.8-1.1L12 17.9l-8.4-5z" transform="translate(0,.5)"/></svg>
+    </button>
+    <button class="mapbtn" id="mapSearchBtn" style="top:62px" aria-label="Search this area">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+    </button>
+    <button class="mapbtn" id="targetBtn" style="bottom:16px" aria-label="Re-centre">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="#5f6368"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9.43 4a9.4 9.4 0 0 0-8.43-8.43V1h-2v2.57A9.4 9.4 0 0 0 2.57 11H0v2h2.57A9.4 9.4 0 0 0 11 21.43V24h2v-2.57A9.4 9.4 0 0 0 21.43 13H24v-2h-2.57zM12 18a6 6 0 1 1 0-12 6 6 0 0 1 0 12z" transform="scale(.92) translate(1,1)"/></svg>
+    </button>
+    <div class="glogo" aria-hidden="true">Google</div>
+  </div>
+
+  <!-- Bottom sheet -->
+  <div class="sheet">
+    <div class="dur" id="durLine">18 min (5.2 mi)</div>
+    <div class="sub" id="subLine">Fastest route, the usual traffic</div>
+    <div class="actions">
+      <button class="start" id="startBtn">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 4.5 20.29l.71.71L12 18l6.79 3 .71-.71L12 2z"/></svg>
+        Start
+      </button>
+      <button class="pillbtn" id="stepsBtn">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h2v2H3V5zm0 6h2v2H3v-2zm0 6h2v2H3v-2zM7 5h14v2H7V5zm0 6h14v2H7v-2zm0 6h14v2H7v-2z"/></svg>
+        Steps
+      </button>
+      <button class="pillbtn" id="pinBtn" aria-pressed="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M16 9V4h1a1 1 0 1 0 0-2H7a1 1 0 1 0 0 2h1v5c0 1.66-1.34 3-3 3H4v2h7v6.5a1.5 1.5 0 0 0 3 0V14h7v-2h-1c-1.66 0-3-1.34-3-3z" transform="rotate(90 12 12)"/></svg>
+        <span id="pinLabel">Pin</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <div class="scrim" id="scrim"></div>
+
+  <!-- Overflow menu sheet -->
+  <div class="bsheet menu" id="menuSheet" aria-hidden="true">
+    <button class="mrow" data-menu="options">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h2v2H3V5zm4 0h11v2H7V5zm10 0h4v2h-4V5zm-4 6h2v2h-2v-2zm-8 0h6v2H5v-2zm12 0h4v2h-4v-2zM9 17h2v2H9v-2zM3 17h4v2H3v-2zm12 0h6v2h-6v-2z" opacity="0"/><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.2 7.2 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54a7.2 7.2 0 0 0-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.14.24.42.34.59.22l2.39-.96c.49.36 1.03.68 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7.2 7.2 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z" opacity="0"/><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>
+      Options
+    </button>
+    <button class="mrow" data-menu="addstop">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
+      Add stop
+    </button>
+    <button class="mrow" data-menu="depart">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.2 14.2L11 13V7h1.5v5.2l4.5 2.7-.8 1.3z"/></svg>
+      Set depart or arrive time
+    </button>
+    <button class="mrow" data-menu="reminder">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5c0-3.07-1.63-5.64-4.5-6.32V4a2.5 2.5 0 0 0-5 0v.68C6.64 5.36 5 7.92 5 11v5l-2 2v1h18v-1l-2-2zm-2 1H7v-6a5 5 0 0 1 10 0v6z" transform="scale(.92) translate(1,0)"/></svg>
+      Set a reminder to leave
+    </button>
+    <button class="mrow" data-menu="share">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 2.4-10 11-11z" transform="scale(.95) translate(.6,.6)"/></svg>
+      Share directions
+    </button>
+    <button class="mrow" data-menu="about">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+      About these results
+    </button>
+    <button class="mrow" data-menu="cancel">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      Cancel
+    </button>
+  </div>
+
+  <!-- Depart / Arrive picker sheet -->
+  <div class="bsheet" id="pickerSheet" aria-hidden="true">
+    <div class="ptabs" role="tablist" aria-label="Departure time mode">
+      <button class="ptab" id="tabNow" role="tab" aria-selected="false">Now</button>
+      <button class="ptab on" id="tabDepart" role="tab" aria-selected="true">Depart at</button>
+      <button class="ptab" id="tabArrive" role="tab" aria-selected="false">Arrive by</button>
+    </div>
+    <div class="wheels">
+      <div class="band" aria-hidden="true"></div>
+      <div class="wcol date" id="wheelDate" tabindex="0" role="listbox" aria-label="Date"></div>
+      <div class="wcol hour" id="wheelHour" tabindex="0" role="listbox" aria-label="Hour"></div>
+      <div class="wcol min" id="wheelMin" tabindex="0" role="listbox" aria-label="Minute"></div>
+      <div class="wcol ampm" id="wheelAmpm" tabindex="0" role="listbox" aria-label="AM or PM"></div>
+    </div>
+    <div class="pkprev"><span class="when" id="whenLabel">Depart 2:36 PM</span><span class="arr" id="arrLabel">18 min · Arrive 2:54 PM</span></div>
+    <div class="scrub">
+      <div class="track-wrap" id="trackWrap">
+        <div class="track" id="track">
+          <div class="fill" id="fill"></div>
+          <div class="bubble" id="bubble">Now</div>
+          <div class="thumb" id="thumb" role="slider" tabindex="0" aria-label="Departure time scrubber" aria-valuemin="0" aria-valuemax="180" aria-valuenow="0" aria-valuetext="Leave now"></div>
+        </div>
+      </div>
+      <div class="ticks"><span>Now</span><span>3:36</span><span>4:36</span><span>5:36</span></div>
+    </div>
+    <div class="pkfoot">
+      <button class="cancel" id="pkCancel">Cancel</button>
+      <button class="done" id="pkDone">Done</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /device -->
+
+<div class="below"><button class="reset" id="resetBtn">↺ Reset study</button><span>Open the ••• menu → Set depart or arrive time, then drag the scrubber.</span></div>
+
+<script>
+(function(){
+  var START = 14*60+36;              // 2:36 PM today, fictional
+  var SPAN  = 180;                   // scrub window: 3 hours from now
+  var CURVE = [18,22,31,34,28,23,19]; // duration at 0,30,...,180 min from now
+  var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  /* committed state: what the route sheet actually shows */
+  var cMode='now', cOff=0;           // cOff = depart offset, or arrive-by target offset
+  /* picker state */
+  var pTab='now', wDate=0, wHour=0, wMin=0, wAmpm=0, scrubOff=0, dragging=false;
+
+  var $=function(id){return document.getElementById(id)};
+  var durLine=$('durLine'), subLine=$('subLine'), routeEta=$('routeEta'), driveTime=$('driveTime'),
+      segs=[$('seg1'),$('seg2'),$('seg3')], toastEl=$('toast'),
+      scrim=$('scrim'), menuSheet=$('menuSheet'), pickerSheet=$('pickerSheet'),
+      track=$('track'), thumb=$('thumb'), fill=$('fill'), bubble=$('bubble'),
+      whenLabel=$('whenLabel'), arrLabel=$('arrLabel');
+  var toastTimer=null;
+  function toast(msg){
+    toastEl.textContent=msg; toastEl.classList.add('show');
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){toastEl.classList.remove('show')},1700);
+  }
+
+  function fmt(mins){
+    var m=((Math.round(mins)%1440)+1440)%1440, h=Math.floor(m/60), mm=m%60, ap=h>=12?'PM':'AM';
+    h=h%12; if(h===0)h=12;
+    return h+':'+(mm<10?'0':'')+mm+' '+ap;
+  }
+  function durationAt(off){
+    var o=Math.min(Math.max(off,0),SPAN), pos=o/30, i=Math.floor(pos), f=pos-i;
+    if(i>=CURVE.length-1) return CURVE[CURVE.length-1];
+    return CURVE[i]+(CURVE[i+1]-CURVE[i])*f;
+  }
+  function segColor(dur, idx){
+    var t=Math.min(Math.max((dur-18-(idx*3))/14,0),1);
+    return t<.5 ? (t<.18 ? '#1a73e8' : '#f9ab00') : '#d93025';
+  }
+  function durColor(dur){ return dur<24 ? '#188038' : (dur<31 ? '#e8710a' : '#d93025'); }
+  function solveDepart(target){           // find depart offset whose arrival ~= target
+    var d=Math.max(0,target-18);
+    for(var k=0;k<4;k++){ d=Math.max(0,Math.min(SPAN,target-durationAt(d))); }
+    return d;
+  }
+
+  /* ---------------- committed rendering ---------------- */
+  function renderCommitted(){
+    var dur, sub;
+    if(cMode==='depart'){
+      dur=durationAt(cOff);
+      durLine.textContent=(Math.floor(dur)-3)+'–'+(Math.ceil(dur)+3)+' min (5.2 mi)';
+      sub='Depart '+fmt(START+cOff)+' · Arrive ~'+fmt(START+cOff+dur);
+    } else if(cMode==='arrive'){
+      var d=solveDepart(cOff); dur=durationAt(d);
+      durLine.textContent=(Math.floor(dur)-3)+'–'+(Math.ceil(dur)+3)+' min (5.2 mi)';
+      sub='Leave by '+fmt(START+d)+' · Arrive '+fmt(START+cOff);
+    } else {
+      dur=durationAt(0);
+      durLine.textContent=Math.round(dur)+' min (5.2 mi)';
+      sub = dur>=30 ? 'Fastest route now due to traffic conditions' : 'Fastest route, the usual traffic';
+    }
+    durLine.style.color=durColor(dur);
+    subLine.textContent=sub;
+    routeEta.textContent=Math.round(dur)+' min';
+    driveTime.textContent=Math.round(dur)+' min';
+    segs.forEach(function(s,i){ s.setAttribute('stroke', segColor(dur,i)); });
+  }
+
+  /* ---------------- sheets ---------------- */
+  function showSheet(el){ scrim.classList.add('on'); el.classList.add('on'); el.setAttribute('aria-hidden','false'); }
+  function hideSheets(){
+    scrim.classList.remove('on');
+    [menuSheet,pickerSheet].forEach(function(el){ el.classList.remove('on'); el.setAttribute('aria-hidden','true'); });
+    bubble.classList.remove('show');
+  }
+  scrim.addEventListener('click', hideSheets);
+  $('moreBtn').addEventListener('click', function(){ showSheet(menuSheet); });
+  document.querySelectorAll('#menuSheet .mrow').forEach(function(row){
+    row.addEventListener('click', function(){
+      var k=row.getAttribute('data-menu');
+      hideSheets();
+      if(k==='depart'){ openPicker(); }
+      else if(k!=='cancel'){ toast('Not part of this study'); }
+    });
+  });
+
+  /* ---------------- wheels ---------------- */
+  function dateLabel(i){
+    if(i===0) return 'Today';
+    if(i===1) return 'Tomorrow';
+    var d=new Date(2026,11,30+i);
+    return DOW[d.getDay()]+' '+MON[d.getMonth()]+' '+d.getDate();
+  }
+  var wheels=[
+    {el:$('wheelDate'), count:4, wrap:false, get:function(){return wDate}, set:function(v){wDate=v}, label:function(i){return dateLabel(i)}},
+    {el:$('wheelHour'), count:12, wrap:true, get:function(){return wHour}, set:function(v){wHour=v}, label:function(i){return String(i+1)}},
+    {el:$('wheelMin'), count:60, wrap:true, get:function(){return wMin}, set:function(v){wMin=v}, label:function(i){return (i<10?'0':'')+i}},
+    {el:$('wheelAmpm'), count:2, wrap:true, get:function(){return wAmpm}, set:function(v){wAmpm=v}, label:function(i){return i===0?'AM':'PM'}}
+  ];
+  function renderWheels(){
+    wheels.forEach(function(w){
+      var cur=w.get(), html='';
+      for(var d=-2;d<=2;d++){
+        var idx=cur+d;
+        if(w.wrap){ idx=((idx%w.count)+w.count)%w.count; }
+        if(idx<0||idx>=w.count){ html+='<div class="wrow" data-d="'+d+'"></div>'; continue; }
+        var op = d===0?1 : (Math.abs(d)===1?.5:.24);
+        html+='<div class="wrow'+(d===0?' sel':'')+'" data-d="'+d+'" style="opacity:'+op+'">'+w.label(idx)+'</div>';
+      }
+      w.el.innerHTML=html;
+    });
+  }
+  function selMinutes(){               // picker selection as minutes offset from START
+    var h24=(wHour+1)%12 + (wAmpm===1?12:0);
+    return wDate*1440 + (h24*60+wMin) - START;
+  }
+  function setWheelsFromOffset(off){
+    var abs=START+Math.max(0,Math.round(off));
+    wDate=Math.min(3,Math.floor(abs/1440));
+    var rem=abs-wDate*1440, h24=Math.floor(rem/60);
+    wMin=rem%60; wAmpm=h24>=12?1:0;
+    var h12=h24%12; wHour=(h12===0?12:h12)-1;
+    renderWheels();
+  }
+  wheels.forEach(function(w){
+    var startY=0, startIdx=0, moved=false;
+    w.el.addEventListener('pointerdown', function(e){
+      startY=e.clientY; startIdx=w.get(); moved=false;
+      w.el.setPointerCapture(e.pointerId);
+    });
+    w.el.addEventListener('pointermove', function(e){
+      if(startY===0&&e.clientY===0) return;
+      if(!w.el.hasPointerCapture(e.pointerId)) return;
+      var steps=Math.round((startY-e.clientY)/38);
+      if(Math.abs(e.clientY-startY)>6) moved=true;
+      var v=startIdx+steps;
+      if(w.wrap) v=((v%w.count)+w.count)%w.count; else v=Math.max(0,Math.min(w.count-1,v));
+      if(v!==w.get()){ w.set(v); onWheelEdit(); }
+    });
+    w.el.addEventListener('pointerup', function(){ setTimeout(function(){moved=false},0); });
+    w.el.addEventListener('click', function(e){
+      if(moved) return;
+      var row=e.target.closest('.wrow'); if(!row) return;
+      var d=parseInt(row.getAttribute('data-d'),10); if(!d) return;
+      var v=w.get()+d;
+      if(w.wrap) v=((v%w.count)+w.count)%w.count; else v=Math.max(0,Math.min(w.count-1,v));
+      w.set(v); onWheelEdit();
+    });
+    w.el.addEventListener('keydown', function(e){
+      var v=null;
+      if(e.key==='ArrowDown') v=w.get()+1;
+      else if(e.key==='ArrowUp') v=w.get()-1;
+      if(v===null) return;
+      e.preventDefault();
+      if(w.wrap) v=((v%w.count)+w.count)%w.count; else v=Math.max(0,Math.min(w.count-1,v));
+      w.set(v); onWheelEdit();
+    });
+  });
+  function onWheelEdit(){
+    if(pTab==='now') setTab('depart', true);
+    renderWheels(); renderPickerPreview();
+  }
+
+  /* ---------------- picker ---------------- */
+  function setTab(t, keepWheels){
+    pTab=t;
+    [['tabNow','now'],['tabDepart','depart'],['tabArrive','arrive']].forEach(function(pair){
+      var el=$(pair[0]), on=pair[1]===t;
+      el.classList.toggle('on', on); el.setAttribute('aria-selected', on?'true':'false');
+    });
+    if(t==='now' && !keepWheels) setWheelsFromOffset(0);
+    renderPickerPreview();
+  }
+  $('tabNow').addEventListener('click', function(){ setTab('now'); });
+  $('tabDepart').addEventListener('click', function(){ setTab('depart', true); });
+  $('tabArrive').addEventListener('click', function(){ setTab('arrive', true); });
+
+  function renderPickerPreview(){
+    var off=selMinutes(), dur;
+    scrubOff = pTab==='arrive' ? Math.max(0,off) : Math.max(0,off);
+    var pos=Math.min(Math.max(scrubOff,0),SPAN);
+    thumb.style.left=(pos/SPAN*100)+'%';
+    fill.style.width=(pos/SPAN*100)+'%';
+    bubble.style.left=(pos/SPAN*100)+'%';
+    thumb.setAttribute('aria-valuenow', Math.round(pos));
+    if(pTab==='now'){
+      dur=durationAt(0);
+      whenLabel.textContent='Leave now';
+      arrLabel.textContent=Math.round(dur)+' min · Arrive '+fmt(START+dur);
+      bubble.textContent='Now';
+      thumb.setAttribute('aria-valuetext','Leave now');
+    } else if(pTab==='depart'){
+      var o=Math.max(0,off); dur=durationAt(o);
+      whenLabel.textContent='Depart '+fmt(START+o);
+      arrLabel.textContent=Math.round(dur)+' min · Arrive '+fmt(START+o+dur);
+      bubble.textContent = o<3 ? 'Now' : fmt(START+o);
+      thumb.setAttribute('aria-valuetext','Depart '+fmt(START+o));
+    } else {
+      var t=Math.max(0,off), d=solveDepart(t); dur=durationAt(d);
+      whenLabel.textContent='Arrive by '+fmt(START+t);
+      arrLabel.textContent='Leave '+fmt(START+d)+' · '+Math.round(dur)+' min';
+      bubble.textContent='Arrive '+fmt(START+t);
+      thumb.setAttribute('aria-valuetext','Arrive by '+fmt(START+t));
+    }
+  }
+  function openPicker(){
+    if(cMode==='now'){ setWheelsFromOffset(0); setTab('now', true); }
+    else if(cMode==='depart'){ setWheelsFromOffset(cOff); setTab('depart', true); }
+    else { setWheelsFromOffset(cOff); setTab('arrive', true); }
+    renderWheels(); renderPickerPreview();
+    showSheet(pickerSheet);
+  }
+  $('pkCancel').addEventListener('click', hideSheets);
+  $('pkDone').addEventListener('click', function(){
+    if(pTab==='now'){ cMode='now'; cOff=0; }
+    else if(pTab==='depart'){ cMode='depart'; cOff=Math.max(0,selMinutes()); }
+    else { cMode='arrive'; cOff=Math.max(0,selMinutes()); }
+    hideSheets(); renderCommitted();
+  });
+
+  /* ---------------- scrubber (the study's gesture, inside the picker) ---------------- */
+  function scrubTo(clientX){
+    var r=track.getBoundingClientRect();
+    var ratio=Math.min(Math.max((clientX-r.left)/r.width,0),1);
+    var off=ratio*SPAN;
+    setWheelsFromOffset(off);
+    if(pTab==='now') setTab('depart', true);
+    renderPickerPreview();
+  }
+  function endScrub(){
+    if(!dragging) return; dragging=false;
+    thumb.classList.remove('grabbing'); bubble.classList.remove('show');
+    if(Math.max(0,selMinutes())<5){           // dragged home: back to Now undoes it
+      setWheelsFromOffset(0);
+      if(pTab==='depart') setTab('now', true);
+      renderPickerPreview();
+    }
+  }
+  thumb.addEventListener('pointerdown', function(e){
+    dragging=true; thumb.setPointerCapture(e.pointerId);
+    thumb.classList.add('grabbing'); bubble.classList.add('show'); e.preventDefault();
+  });
+  thumb.addEventListener('pointermove', function(e){ if(dragging) scrubTo(e.clientX); });
+  thumb.addEventListener('pointerup', endScrub);
+  thumb.addEventListener('pointercancel', endScrub);
+  track.addEventListener('pointerdown', function(e){
+    if(e.target===thumb) return;
+    dragging=true; track.setPointerCapture(e.pointerId);
+    thumb.classList.add('grabbing'); bubble.classList.add('show'); scrubTo(e.clientX);
+  });
+  track.addEventListener('pointermove', function(e){ if(dragging) scrubTo(e.clientX); });
+  track.addEventListener('pointerup', endScrub);
+  track.addEventListener('pointercancel', endScrub);
+  thumb.addEventListener('keydown', function(e){
+    var step=e.shiftKey?30:5, cur=Math.min(Math.max(Math.max(0,selMinutes()),0),SPAN), v=null;
+    if(e.key==='ArrowRight'||e.key==='ArrowUp') v=Math.min(SPAN,cur+step);
+    else if(e.key==='ArrowLeft'||e.key==='ArrowDown') v=Math.max(0,cur-step);
+    else if(e.key==='Home') v=0;
+    else if(e.key==='End') v=SPAN;
+    if(v===null) return;
+    e.preventDefault();
+    if(pTab==='now') setTab('depart', true);
+    setWheelsFromOffset(v); bubble.classList.add('show'); renderPickerPreview();
+  });
+  thumb.addEventListener('blur', function(){ bubble.classList.remove('show'); });
+
+  /* ---------------- remaining controls ---------------- */
+  $('backBtn').addEventListener('click', function(){
+    if(menuSheet.classList.contains('on')||pickerSheet.classList.contains('on')) hideSheets();
+    else toast('Not part of this study');
+  });
+  $('swapBtn').addEventListener('click', function(){
+    var o=$('originField'), d=$('destField'), t=o.textContent;
+    o.textContent=d.textContent; d.textContent=t;
+  });
+  document.querySelectorAll('.mode').forEach(function(m){
+    m.addEventListener('click', function(){
+      if(m.getAttribute('data-mode')!=='drive') toast('Only the driving route is built in this study');
+    });
+  });
+  $('startBtn').addEventListener('click', function(){ toast('Navigation is not part of this study'); });
+  $('stepsBtn').addEventListener('click', function(){ toast('Steps are not part of this study'); });
+  $('pinBtn').addEventListener('click', function(){
+    var on=this.classList.toggle('pinned');
+    this.setAttribute('aria-pressed', on?'true':'false');
+    $('pinLabel').textContent = on?'Pinned':'Pin';
+  });
+  $('layersBtn').addEventListener('click', function(){ toast('Layers are not part of this study'); });
+  $('mapSearchBtn').addEventListener('click', function(){ toast('Search is not part of this study'); });
+  $('targetBtn').addEventListener('click', function(){ toast('Already centred on the route'); });
+  $('resetBtn').addEventListener('click', function(){
+    cMode='now'; cOff=0; hideSheets(); renderCommitted();
+  });
+
+  renderCommitted();
+})();
+</script>
+</body>
+</html>

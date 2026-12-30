@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Photos — Paint to select</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:#e8eaed;font-family:Roboto,Arial,Helvetica,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px 0;color:#202124}
+  .phone{width:390px;max-width:96vw;height:780px;max-height:94vh;background:#fff;border-radius:28px;overflow:hidden;position:relative;box-shadow:0 18px 50px rgba(0,0,0,.28),0 0 0 1px #dadce0;display:flex;flex-direction:column}
+  /* ---- header ---- */
+  .bar{display:flex;align-items:center;gap:14px;padding:16px 16px 8px;min-height:60px}
+  .bar .title{font-size:22px;font-weight:400;letter-spacing:-.2px;color:#5f6368}
+  .bar .title b{font-weight:500;color:#202124}
+  .avatar{margin-left:auto;width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#f9ab78,#e8710a);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500;flex:none}
+  .selbar{position:absolute;top:0;left:0;right:0;background:#fff;display:flex;align-items:center;gap:18px;padding:16px 16px 12px;transform:translateY(-110%);transition:transform .22s ease;z-index:6;box-shadow:0 1px 6px rgba(0,0,0,.12)}
+  .selbar.on{transform:translateY(0)}
+  .selbar .x{font-size:20px;color:#5f6368;background:none;border:0;cursor:pointer;width:32px;height:32px}
+  .selbar .count{font-size:17px;color:#202124}
+  .selbar .sp{margin-left:auto;display:flex;gap:20px;color:#5f6368;font-size:19px}
+  .search{margin:6px 16px 4px;background:#f0f4f9;border-radius:24px;padding:11px 16px;color:#5f6368;font-size:15px;display:flex;gap:12px;align-items:center}
+  .date{padding:14px 16px 8px;font-size:14px;font-weight:500;color:#202124}
+  .date span{color:#5f6368;font-weight:400}
+  /* ---- cancel strip (appears only while painting) ---- */
+  .cancelstrip{position:absolute;top:64px;left:16px;right:16px;z-index:5;background:#fce8e6;color:#a50e0e;border:1px dashed #d93025;border-radius:12px;text-align:center;padding:9px;font-size:13px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .15s}
+  .cancelstrip.on{opacity:1}
+  .cancelstrip.hot{background:#d93025;color:#fff}
+  /* ---- grid ---- */
+  .grid{flex:1;overflow-y:auto;padding:0 2px 90px;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;align-content:start;touch-action:pan-y}
+  .grid.painting{touch-action:none}
+  .tile{position:relative;aspect-ratio:1;cursor:pointer;overflow:hidden;border:0;padding:0;text-align:left}
+  .tile .art{position:absolute;inset:0;transition:transform .18s ease,border-radius .18s ease}
+  .tile .sun{position:absolute;width:22%;height:22%;border-radius:50%;background:rgba(255,255,255,.85);top:14%;right:14%}
+  .tile .hill{position:absolute;left:-10%;right:-10%;bottom:-32%;height:62%;border-radius:50% 50% 0 0}
+  .tile .hill2{position:absolute;left:28%;right:-30%;bottom:-40%;height:66%;border-radius:50% 50% 0 0;opacity:.75}
+  .tile.sel .art{transform:scale(.86);border-radius:10px}
+  .check{position:absolute;top:6px;left:6px;width:22px;height:22px;border-radius:50%;background:#0b57d0;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;opacity:0;transform:scale(.5);transition:opacity .15s,transform .15s;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+  .tile.sel .check{opacity:1;transform:scale(1)}
+  .ring{position:absolute;inset:0;border:2px solid transparent;border-radius:0;pointer-events:none;transition:border-color .12s}
+  .tile.press .ring{border-color:#0b57d0}
+  /* ---- bottom action bar ---- */
+  .actions{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e0e3e7;display:flex;justify-content:space-around;padding:12px 8px 20px;transform:translateY(110%);transition:transform .22s ease;z-index:6}
+  .actions.on{transform:translateY(0)}
+  .actions button{background:none;border:0;font:inherit;font-size:12px;color:#202124;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;min-width:64px}
+  .actions .ic{font-size:20px;color:#444746}
+  .total{position:absolute;bottom:96px;left:50%;transform:translateX(-50%) translateY(8px);background:#202124;color:#fff;font-size:13px;padding:7px 14px;border-radius:16px;opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;white-space:nowrap;z-index:4}
+  .total.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .hint{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);background:rgba(32,33,36,.92);color:#fff;font-size:13px;padding:9px 16px;border-radius:18px;white-space:nowrap;z-index:3;transition:opacity .2s}
+  .hint.off{opacity:0}
+  .reset{margin-top:14px;background:#fff;border:1px solid #dadce0;color:#0b57d0;font:inherit;font-size:14px;font-weight:500;padding:9px 20px;border-radius:20px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  .reset:active{background:#f0f4f9}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+    .tile.sel .art{transform:none}
+  }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="bar" id="mainbar">
+    <div class="title"><b>Google</b> Photos</div>
+    <div class="avatar">M</div>
+  </div>
+  <div class="selbar" id="selbar">
+    <button class="x" id="clearBtn" aria-label="Clear selection">✕</button>
+    <div class="count" id="countLabel">0 selected</div>
+    <div class="sp"><span title="Share">↗</span><span title="More">⋮</span></div>
+  </div>
+  <div class="search"><span>⌕</span><span>Search your photos</span></div>
+  <div class="cancelstrip" id="cancelStrip">Drag here to cancel this selection</div>
+  <div class="date">Sat, Dec 27 <span>· Austin</span></div>
+  <div class="grid" id="grid"></div>
+  <div class="total" id="totalPill"></div>
+  <div class="hint" id="hint">Hold a photo, then drag across the rest</div>
+  <div class="actions" id="actions">
+    <button id="shareBtn"><span class="ic">↗</span>Share</button>
+    <button id="albumBtn"><span class="ic">＋</span>Add to</button>
+    <button id="archiveBtn"><span class="ic">⤓</span>Archive</button>
+    <button id="deleteBtn"><span class="ic">🗑</span>Delete</button>
+  </div>
+</div>
+<button class="reset" id="resetBtn">↺ Reset study</button>
+
+<script>
+(function(){
+  var grid=document.getElementById('grid'),
+      selbar=document.getElementById('selbar'),
+      countLabel=document.getElementById('countLabel'),
+      actions=document.getElementById('actions'),
+      totalPill=document.getElementById('totalPill'),
+      hint=document.getElementById('hint'),
+      cancelStrip=document.getElementById('cancelStrip');
+
+  // Fictional photo tiles: gradient scenes with a sun and hills, each with a file size.
+  var scenes=[
+    ['#f6c177','#e8833a','#b3541e',3.1],['#a8c8ec','#5b8dd9','#2f5aa8',2.4],
+    ['#b7e4c7','#52b788','#1b4332',4.2],['#ffc8dd','#ff8fab','#c9184a',1.8],
+    ['#caf0f8','#48cae4','#0077b6',3.6],['#e0aaff','#9d4edd','#5a189a',2.9],
+    ['#ffe5b4','#ffb703','#fb8500',3.3],['#d8f3dc','#74c69d','#2d6a4f',2.1],
+    ['#fcd5ce','#f28482','#a4133c',4.7],['#a2d2ff','#4361ee','#1a1a6e',2.6],
+    ['#fefae0','#e9c46a','#bc6c25',3.9],['#cdb4db','#7b2cbf','#3c096c',1.5],
+    ['#ffcfd2','#ef476f','#9d0208',3.0],['#bde0fe','#118ab2','#073b4c',4.4],
+    ['#d9ed92','#76c893','#184e77',2.2],['#f1c0e8','#b5179e','#560bad',3.7],
+    ['#ffd6a5','#fdffb6','#606c38',1.9],['#caffbf','#06d6a0','#0b525b',2.8]
+  ];
+  var tiles=[];
+  scenes.forEach(function(s,i){
+    var b=document.createElement('button');
+    b.className='tile'; b.type='button'; b.setAttribute('aria-label','Photo '+(i+1));
+    b.innerHTML='<span class="art" style="background:linear-gradient(180deg,'+s[0]+' 0%,'+s[1]+' 62%,'+s[2]+' 100%)">'
+      +'<span class="sun"></span><span class="hill" style="background:'+s[2]+'"></span>'
+      +'<span class="hill2" style="background:'+s[1]+'"></span></span>'
+      +'<span class="check">✓</span><span class="ring"></span>';
+    b.dataset.size=s[3];
+    grid.appendChild(b); tiles.push(b);
+  });
+
+  var selected=new Set();       // committed selection
+  var snapshot=null;            // selection before the current gesture (cancel target)
+  var painting=false, paintMode='add', holdTimer=null, startTile=null;
+  var changed=new Map();        // tile -> its state before this gesture
+  var lastTile=null, overCancel=false;
+
+  function render(){
+    tiles.forEach(function(t,i){ t.classList.toggle('sel', selected.has(i)); });
+    var n=selected.size;
+    countLabel.textContent=n+' selected';
+    selbar.classList.toggle('on', n>0);
+    actions.classList.toggle('on', n>0 && !painting);
+    hint.classList.toggle('off', n>0);
+    if(n>0){
+      var mb=0; selected.forEach(function(i){ mb+=parseFloat(tiles[i].dataset.size); });
+      totalPill.textContent=n+(n===1?' photo':' photos')+' · '+mb.toFixed(1)+' MB';
+      totalPill.classList.add('on');
+    } else totalPill.classList.remove('on');
+  }
+  function applyTo(i){
+    if(!changed.has(i)) changed.set(i, selected.has(i));
+    if(paintMode==='add') selected.add(i); else selected.delete(i);
+    render();
+  }
+  function revertTile(i){ // dragging back over a tile painted this gesture undoes just that tile
+    if(changed.has(i)){
+      if(changed.get(i)) selected.add(i); else selected.delete(i);
+      changed.delete(i); render();
+    }
+  }
+  function tileAt(x,y){
+    var el=document.elementFromPoint(x,y);
+    var t=el?el.closest('.tile'):null;
+    return t?tiles.indexOf(t):-1;
+  }
+  function startPaint(i){
+    painting=true; snapshot=new Set(selected); changed.clear();
+    paintMode=selected.has(i)?'remove':'add';
+    grid.classList.add('painting'); cancelStrip.classList.add('on');
+    applyTo(i); lastTile=i;
+  }
+  function endPaint(commit){
+    if(!painting) return;
+    painting=false;
+    grid.classList.remove('painting'); cancelStrip.classList.remove('on'); cancelStrip.classList.remove('hot');
+    tiles.forEach(function(t){t.classList.remove('press');});
+    if(!commit && snapshot){ selected=new Set(snapshot); }
+    snapshot=null; changed.clear(); lastTile=null; overCancel=false;
+    render();
+  }
+  tiles.forEach(function(t,i){
+    t.addEventListener('pointerdown',function(e){
+      e.preventDefault();
+      startTile=i; t.classList.add('press');
+      holdTimer=setTimeout(function(){ startPaint(i); },280);
+    });
+    t.addEventListener('pointerup',function(e){
+      if(holdTimer){ clearTimeout(holdTimer); holdTimer=null; }
+      t.classList.remove('press');
+      if(painting){ endPaint(!overCancel); }
+      else if(startTile===i && selected.size>0){ // in selection mode, a plain tap toggles one photo
+        if(selected.has(i)) selected.delete(i); else selected.add(i);
+        render();
+      }
+      startTile=null;
+    });
+    t.addEventListener('pointercancel',function(){
+      if(holdTimer){ clearTimeout(holdTimer); holdTimer=null; }
+      if(painting) endPaint(false);
+      startTile=null;
+    });
+  });
+  document.addEventListener('pointermove',function(e){
+    if(!painting) return;
+    var r=cancelStrip.getBoundingClientRect();
+    overCancel=(e.clientY>=r.top-10 && e.clientY<=r.bottom+10 && e.clientX>=r.left && e.clientX<=r.right);
+    cancelStrip.classList.toggle('hot', overCancel);
+    if(overCancel) return;
+    var i=tileAt(e.clientX,e.clientY);
+    if(i<0 || i===lastTile) return;
+    // Re-entering a tile this gesture already painted, on the way back, un-paints it.
+    if(changed.has(i) && ((paintMode==='add')===selected.has(i)) && changed.get(i)!==selected.has(i)){
+      revertTile(i);
+    } else {
+      applyTo(i);
+    }
+    lastTile=i;
+  });
+  document.addEventListener('pointerup',function(){
+    if(holdTimer){ clearTimeout(holdTimer); holdTimer=null; }
+    if(painting) endPaint(!overCancel);
+    tiles.forEach(function(t){t.classList.remove('press');});
+    startTile=null;
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape' && painting) endPaint(false);
+    else if(e.key==='Escape'){ selected.clear(); render(); }
+  });
+  document.getElementById('clearBtn').addEventListener('click',function(){ selected.clear(); render(); });
+  document.getElementById('resetBtn').addEventListener('click',function(){
+    if(painting) endPaint(false);
+    selected.clear(); grid.scrollTop=0; render();
+  });
+  ['shareBtn','albumBtn','archiveBtn','deleteBtn'].forEach(function(id){
+    document.getElementById(id).addEventListener('click',function(){
+      var n=selected.size; if(!n) return;
+      totalPill.textContent=n+(n===1?' photo':' photos')+' ready — nothing leaves the study';
+      totalPill.classList.add('on');
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

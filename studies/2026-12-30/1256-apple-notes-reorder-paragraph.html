@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apple Notes — Reorder a paragraph</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:#e9e9ec;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif;color:#111}
+.wrap{max-width:430px;margin:0 auto;padding:18px 12px 28px}
+.phone{background:#fff;border-radius:36px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.08);min-height:760px;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;padding:12px 22px 4px;font-size:13px;font-weight:600}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;color:#c99800;font-size:16px}
+.topbar b{color:#111;font-weight:600}
+.topbar span{cursor:pointer}
+.meta{padding:2px 20px 0;text-align:center;color:#8e8e93;font-size:12px}
+h1{font-size:27px;line-height:1.15;margin:14px 20px 6px;font-weight:700;letter-spacing:-.02em}
+.hint{margin:0 20px 10px;color:#8e8e93;font-size:13px}
+.live{margin:0 16px 8px;min-height:34px;border-radius:10px;background:#fff9db;color:#6b5a00;font-size:13px;display:flex;align-items:center;justify-content:center;padding:6px 10px;text-align:center;opacity:0;transition:opacity .18s}
+.live.on{opacity:1}.live.cancel{background:#f2f2f7;color:#555}
+.list{position:relative;padding:2px 14px 8px;flex:1}
+.para{position:relative;display:flex;gap:8px;padding:10px 10px 10px 6px;margin:0 0 6px;border-radius:12px;background:#fff;transition:transform .22s cubic-bezier(.2,.8,.25,1),box-shadow .18s,background .18s;touch-action:none;cursor:grab}
+.para p{margin:0;font-size:16px;line-height:1.42}
+.grip{flex:0 0 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#c7c7cc;cursor:grab;border:0;background:none;padding:4px}
+.grip i{display:block;width:16px;height:2px;background:#c7c7cc;border-radius:2px}
+.grip:focus-visible{outline:2px solid #e6b800;border-radius:6px}
+.para.dragging{transition:none;cursor:grabbing;z-index:5;box-shadow:0 14px 30px rgba(0,0,0,.22);background:#fffef5;scale:1.015}
+.para.ghost{outline:2px dashed #d1d1d6;outline-offset:-2px;background:#fafafa;color:transparent}
+.para.ghost p,.para.ghost .grip{visibility:hidden}
+.toolbar{display:flex;justify-content:space-around;padding:12px 10px 20px;border-top:1px solid #eee;color:#c99800;font-size:20px}
+.bar{display:flex;gap:8px;justify-content:center;padding:10px 16px 4px}
+button.act{border:0;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;background:#111;color:#fff;cursor:pointer}
+button.act.secondary{background:#f2f2f7;color:#111}
+.undo{display:none;margin:0 16px 8px;background:#111;color:#fff;border-radius:12px;padding:11px 14px;font-size:14px;justify-content:space-between;align-items:center}
+.undo.on{display:flex}.undo button{background:none;border:0;color:#ffd60a;font-weight:700;font-size:14px;cursor:pointer}
+.caption{max-width:430px;margin:14px auto 0;color:#555;font-size:13px;line-height:1.5;padding:0 6px;text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.para.dragging{scale:1}}
+</style></head>
+<body><div class="wrap">
+<div class="phone" id="phone">
+  <div class="status"><span>12:56</span><span>Notes</span><span>􀙇</span></div>
+  <div class="topbar"><span>‹ Folders</span><span style="font-size:20px">•••</span></div>
+  <div class="meta">30 December 2026 at 11:42</div>
+  <h1>Kitchen — decisions</h1>
+  <p class="hint">Hold a paragraph and drag it. Drag it back to where it started to cancel.</p>
+  <div class="live" id="live" aria-live="polite"></div>
+  <div class="undo" id="undoBar"><span>Paragraph moved</span><button id="undoBtn">Undo</button></div>
+  <div class="list" id="list"></div>
+  <div class="bar"><button class="act secondary" id="resetBtn">↺ Reset</button></div>
+  <div class="toolbar"><span>☑</span><span>▦</span><span>✎</span><span>⌸</span></div>
+</div>
+<p class="caption">Keyboard: focus a grip, then use ↑ / ↓ to move that paragraph. Esc cancels a drag in progress.</p>
+</div>
+<script>
+const original=[
+ "Start with the sink wall. The plumber needs the final tap position before Friday, and everything else in the run depends on that one measurement being settled.",
+ "Cabinets are Shaker in a warm white. Handles are brushed brass, 128&nbsp;mm, and the tall unit by the fridge stays handleless so the line stays clean.",
+ "Worktop is quartz, not marble. It costs less, it will not stain from lemon or turmeric, and the sample already survived a weekend of testing at home.",
+ "Move the sockets up 100&nbsp;mm. At their current height the splashback tiles have to be cut around every one of them, which looks messy and adds a day.",
+ "Lighting goes under the wall units, on a separate switch from the ceiling spots, so the worktop can be lit on its own in the evening."
+];
+let order=[0,1,2,3,4], lastOrder=null;
+const list=document.getElementById('list'), live=document.getElementById('live'), undoBar=document.getElementById('undoBar');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function render(){
+ list.innerHTML='';
+ order.forEach((idx,pos)=>{
+  const d=document.createElement('div');d.className='para';d.dataset.orig=idx;d.dataset.pos=pos;
+  d.innerHTML=`<button class="grip" aria-label="Move paragraph ${pos+1}" title="Drag, or focus and use arrow keys"><i></i><i></i><i></i></button><p>${original[idx]}</p>`;
+  list.appendChild(d);
+  const grip=d.querySelector('.grip');
+  grip.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault(); const dir=e.key==='ArrowDown'?1:-1; const np=pos+dir;
+      if(np<0||np>=order.length)return;
+      lastOrder=[...order]; [order[pos],order[np]]=[order[np],order[pos]]; render(); showUndo(); setLive(`Moved to position ${np+1} of ${order.length}`); focusPos(np);
+    }
+  });
+  d.addEventListener('pointerdown',e=>startDrag(e,d,grip));
+ });
+}
+function focusPos(p){const el=list.children[p]; if(el) el.querySelector('.grip').focus();}
+function setLive(t,cancel=false){live.textContent=t;live.classList.add('on');live.classList.toggle('cancel',cancel);}
+function clearLive(){live.classList.remove('on');live.textContent='';}
+function showUndo(){undoBar.classList.add('on');}
+let drag=null;
+function startDrag(e,el,grip){
+ if(e.target.closest('button') && e.type==='pointerdown' && e.pointerType==='mouse' && e.detail>1) return;
+ // allow drag from anywhere on para, grip included
+ const items=[...list.children];
+ const rects=items.map(n=>({top:n.offsetTop,h:n.offsetHeight}));
+ const pos=items.indexOf(el);
+ drag={el,pos,origPos:pos,target:pos,startY:e.clientY,dy:0,rects,active:false,pid:e.pointerId,items};
+ el.setPointerCapture && el.setPointerCapture(e.pointerId);
+ const move=ev=>{
+   if(!drag) return;
+   const dy=ev.clientY-drag.startY;
+   if(!drag.active && Math.abs(dy)<6) return;
+   if(!drag.active){drag.active=true;el.classList.add('dragging');}
+   drag.dy=dy;
+   el.style.transform=`translateY(${dy}px)`;
+   // target from centre
+   const centre=drag.rects[pos].top + drag.rects[pos].h/2 + dy;
+   let target=pos;
+   for(let i=0;i<drag.rects.length;i++){ if(centre>=drag.rects[i].top && centre<drag.rects[i].top+drag.rects[i].h+6) target=i; }
+   if(centre<drag.rects[0].top) target=0;
+   if(centre>drag.rects[drag.rects.length-1].top) target=drag.rects.length-1;
+   drag.target=target;
+   // shift others
+   drag.items.forEach((n,i)=>{
+     if(n===el) return;
+     let shift=0; const h=drag.rects[pos].h+6;
+     if(pos<target && i>pos && i<=target) shift=-h;
+     if(pos>target && i<pos && i>=target) shift=h;
+     n.style.transform=shift?`translateY(${shift}px)`:'';
+   });
+   if(target===pos) setLive('Back at its original slot — release to cancel',true);
+   else setLive(`Moving to position ${target+1} of ${drag.items.length} — release to drop there`);
+   ev.preventDefault();
+ };
+ const up=ev=>{
+   document.removeEventListener('pointermove',move); document.removeEventListener('pointerup',up); document.removeEventListener('pointercancel',up);
+   if(!drag) return;
+   const {target,origPos,active}=drag;
+   drag.items.forEach(n=>{n.style.transform='';n.classList.remove('dragging');});
+   const wasActive=active; drag=null;
+   if(!wasActive){clearLive();return;}
+   if(target===origPos){clearLive(); render(); return;} // cancel: back to original, no change
+   lastOrder=[...order];
+   const moved=order.splice(origPos,1)[0]; order.splice(target,0,moved);
+   render(); showUndo(); setLive(`Dropped at position ${target+1} of ${order.length}`);
+   setTimeout(()=>{if(!drag) clearLive();},1800);
+ };
+ document.addEventListener('pointermove',move,{passive:false});
+ document.addEventListener('pointerup',up); document.addEventListener('pointercancel',up);
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape' && drag && drag.active){
+   drag.items.forEach(n=>{n.style.transform='';n.classList.remove('dragging');}); drag=null; clearLive(); render();
+ }
+});
+document.getElementById('undoBtn').onclick=()=>{if(lastOrder){order=lastOrder;lastOrder=null;render();} undoBar.classList.remove('on'); clearLive();};
+document.getElementById('resetBtn').onclick=()=>{order=[0,1,2,3,4];lastOrder=null;render();undoBar.classList.remove('on');clearLive();};
+render();
+</script></body></html>

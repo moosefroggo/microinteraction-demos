@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apple Photos — Save a still frame</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{--ink:#111;--muted:#6e6e73;--line:#e5e5ea;--blue:#007aff}
+  body{background:#d8d8dc;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px 12px;color:var(--ink)}
+  .phone{width:390px;max-width:100%;height:844px;max-height:94vh;background:#000;border-radius:52px;padding:11px;box-shadow:0 24px 70px rgba(0,0,0,.35);flex:none}
+  .screen{background:#fff;border-radius:42px;height:100%;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  .notch{width:112px;height:26px;background:#000;border-radius:16px;margin:8px auto 2px;flex:none}
+  header{padding:6px 18px 8px;text-align:center;position:relative}
+  header .date{font-size:15px;font-weight:600;letter-spacing:-.01em}
+  header .loc{font-size:12.5px;color:var(--muted);margin-top:1px}
+  header .edit{position:absolute;right:16px;top:8px;color:var(--blue);font-size:15px;background:none;border:0;cursor:pointer;font-family:inherit}
+  /* Stage */
+  .stage{position:relative;height:386px;background:linear-gradient(180deg,#8ec9ee 0%,#cfeaf7 46%,#f6d9a0 46.2%,#eec27f 100%);overflow:hidden;cursor:grab;touch-action:none;flex:none;user-select:none}
+  .stage:active{cursor:grabbing}
+  .sun{position:absolute;right:46px;top:34px;width:52px;height:52px;border-radius:50%;background:#ffd94d}
+  .hill{position:absolute;left:-30px;right:-30px;bottom:118px;height:110px;background:#69a85f;border-radius:50% 50% 0 0}
+  .hill.h2{bottom:92px;background:#4f9150;opacity:.85;transform:translateX(70px)}
+  .ground{position:absolute;left:0;right:0;bottom:0;height:104px;background:#3f3f42}
+  .ramp{position:absolute;left:0;bottom:88px;width:170px;height:52px;background:#55565a;clip-path:polygon(0 100%,100% 0,100% 100%)}
+  .skater{position:absolute;width:74px;height:74px;left:40px;bottom:96px;will-change:transform}
+  .skater .head{position:absolute;left:31px;top:2px;width:15px;height:15px;border-radius:50%;background:#1c1c1e}
+  .skater .body{position:absolute;left:36px;top:16px;width:4px;height:26px;background:#1c1c1e;border-radius:2px;transform:rotate(14deg);transform-origin:top}
+  .skater .arm{position:absolute;left:37px;top:20px;width:26px;height:4px;background:#1c1c1e;border-radius:2px;transform:rotate(-38deg);transform-origin:left}
+  .skater .leg{position:absolute;left:36px;top:40px;width:24px;height:4px;background:#1c1c1e;border-radius:2px;transform:rotate(28deg);transform-origin:left}
+  .skater .leg.l2{transform:rotate(62deg)}
+  .skater .board{position:absolute;left:8px;top:58px;width:58px;height:7px;border-radius:4px;background:#ff453a;transform:rotate(-4deg)}
+  .ball{position:absolute;width:16px;height:16px;border-radius:50%;background:#ff9500;left:90px;bottom:180px;will-change:transform}
+  .timecode{position:absolute;left:14px;bottom:12px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-variant-numeric:tabular-nums;padding:4px 8px;border-radius:7px}
+  .peelHint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(0,0,0,.45);color:#fff;font-size:12px;padding:4px 10px;border-radius:999px;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+  .stage.peeling .peelHint{opacity:0}
+  /* Peeling photo card */
+  .card{position:absolute;left:18px;right:18px;bottom:-6px;height:0;opacity:0;background:#fff;border-radius:14px 14px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.28);overflow:hidden;pointer-events:none}
+  .card .mini{position:relative;height:150px;background:linear-gradient(180deg,#8ec9ee 0%,#cfeaf7 52%,#eec27f 52.2%,#3f3f42 100%);overflow:hidden}
+  .card .mini .mskater{position:absolute;width:54px;height:54px;left:40px;bottom:26px}
+  .card .mini .mskater .mhead{position:absolute;left:23px;top:1px;width:11px;height:11px;border-radius:50%;background:#1c1c1e}
+  .card .mini .mskater .mboard{position:absolute;left:4px;top:42px;width:44px;height:6px;border-radius:3px;background:#ff453a}
+  .card .mini .mball{position:absolute;width:12px;height:12px;border-radius:50%;background:#ff9500;left:70px;bottom:90px}
+  .card .cap{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-size:13px}
+  .card .cap b{font-weight:600}
+  .card .cap span{color:var(--muted);font-variant-numeric:tabular-nums}
+  .commitLine{position:absolute;left:24px;right:24px;bottom:178px;border-top:2px dashed rgba(255,255,255,.0);pointer-events:none}
+  /* Filmstrip */
+  .strip{display:flex;gap:6px;padding:10px 14px 4px;overflow:hidden;opacity:0;height:0;transition:opacity .18s}
+  .strip.on{opacity:1;height:58px}
+  .strip .thumb{flex:1;height:46px;border-radius:6px;background:linear-gradient(180deg,#8ec9ee 55%,#3f3f42 55.2%);position:relative;border:2px solid transparent;min-width:0}
+  .strip .thumb i{position:absolute;width:7px;height:7px;border-radius:50%;background:#ff9500;left:30%;bottom:60%}
+  .strip .thumb.sel{border-color:var(--blue)}
+  .strip .thumb.savedMark{border-color:#34c759}
+  /* Scrubber + transport */
+  .transport{padding:8px 20px 2px}
+  .scrubRow{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  input[type=range]{flex:1;accent-color:#8e8e93;height:22px;cursor:pointer}
+  .playRow{display:flex;align-items:center;justify-content:center;gap:34px;padding:2px 0 6px}
+  .playRow button{background:none;border:0;cursor:pointer;font-size:21px;color:var(--ink);font-family:inherit;line-height:1;padding:6px}
+  .playRow .play{font-size:26px;width:44px}
+  .stepRow{display:none;align-items:center;justify-content:center;gap:10px;padding:4px 16px 8px}
+  .stepRow.on{display:flex}
+  .stepRow button{border:0;background:#f2f2f7;border-radius:999px;padding:8px 14px;font-size:13.5px;cursor:pointer;font-family:inherit}
+  .stepRow button.save{background:var(--blue);color:#fff;font-weight:600}
+  /* Toolbar */
+  .toolbar{margin-top:auto;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:12px 8px 6px;background:#f9f9fb}
+  .toolbar button{background:none;border:0;cursor:pointer;font-size:20px;color:var(--blue);font-family:inherit;line-height:1;padding:4px 10px}
+  .toolbar button.on{color:#ff2d55}
+  .toolbar .lbl{display:block;font-size:9.5px;color:var(--muted);margin-top:3px;letter-spacing:.01em}
+  .savedBar{display:none;margin:0 16px 8px;background:#f2f2f7;border-radius:12px;padding:9px 12px;font-size:13px;align-items:center;gap:10px}
+  .savedBar.on{display:flex}
+  .savedBar .sthumb{width:38px;height:28px;border-radius:5px;background:linear-gradient(180deg,#8ec9ee 55%,#3f3f42 55.2%);flex:none}
+  .savedBar button{margin-left:auto;background:none;border:0;color:var(--blue);font-size:13px;cursor:pointer;font-family:inherit}
+  .home{width:134px;height:5px;border-radius:3px;background:#111;margin:6px auto 8px;flex:none}
+  .resetRow{display:flex;justify-content:center;padding:2px 0 0}
+  .resetRow button{background:none;border:1px solid var(--line);color:var(--muted);border-radius:999px;font-size:12px;padding:5px 12px;cursor:pointer;font-family:inherit}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="phone"><div class="screen">
+  <div class="notch"></div>
+  <header>
+    <div class="date">December 29, 2026</div>
+    <div class="loc">Austin, Texas &nbsp;·&nbsp; 4:12 PM</div>
+    <button class="edit" id="editBtn">Edit</button>
+  </header>
+
+  <div class="stage" id="stage" aria-label="Video. Pull down to grab a still frame, then slide sideways to step through frames.">
+    <div class="sun"></div><div class="hill"></div><div class="hill h2"></div>
+    <div class="ground"></div><div class="ramp"></div>
+    <div class="ball" id="ball"></div>
+    <div class="skater" id="skater">
+      <div class="head"></div><div class="body"></div><div class="arm"></div>
+      <div class="leg"></div><div class="leg l2"></div><div class="board"></div>
+    </div>
+    <div class="timecode" id="timecode">0:03.2</div>
+    <div class="peelHint" id="peelHint">Pull down to grab this frame</div>
+    <div class="commitLine" id="commitLine"></div>
+    <div class="card" id="card">
+      <div class="mini">
+        <div class="mball" id="mball"></div>
+        <div class="mskater" id="mskater"><div class="mhead"></div><div class="mboard"></div></div>
+      </div>
+      <div class="cap"><b>Still photo</b><span id="cardTc">Frame 8 of 24</span></div>
+    </div>
+  </div>
+
+  <div class="strip" id="strip" aria-hidden="true"></div>
+
+  <div class="transport">
+    <div class="scrubRow"><span>0:00</span><input type="range" id="scrub" min="0" max="23" step="1" value="7" aria-label="Video position"><span>0:08</span></div>
+    <div class="playRow">
+      <button id="backBtn" aria-label="Back 1 second">⏮</button>
+      <button class="play" id="playBtn" aria-label="Play or pause">▶</button>
+      <button id="fwdBtn" aria-label="Forward 1 second">⏭</button>
+    </div>
+  </div>
+
+  <div class="stepRow" id="stepRow">
+    <button id="prevFrame">‹ Frame</button>
+    <button class="save" id="saveBtn">Save still</button>
+    <button id="nextFrame">Frame ›</button>
+    <button id="cancelBtn">Cancel</button>
+  </div>
+
+  <div class="savedBar" id="savedBar"><div class="sthumb"></div><span id="savedTxt">Saved to Library</span><button id="undoBtn">Undo</button></div>
+
+  <div class="toolbar">
+    <button id="shareBtn" aria-label="Share">↗<span class="lbl">Share</span></button>
+    <button id="heartBtn" aria-label="Favorite">♡<span class="lbl">Favorite</span></button>
+    <button id="grabBtn" aria-label="Grab a frame" style="color:var(--ink)">▦<span class="lbl">Grab frame</span></button>
+    <button id="infoBtn" aria-label="Info">ⓘ<span class="lbl">Info</span></button>
+    <button id="trashBtn" aria-label="Delete">🗑<span class="lbl">Delete</span></button>
+  </div>
+  <div class="resetRow"><button id="resetBtn">↺ Reset study</button></div>
+  <div class="home"></div>
+</div></div>
+
+<script>
+(function(){
+  var TOTAL=24, frame=7, playing=false, timer=null, saved=false, savedFrame=null;
+  var stage=document.getElementById('stage'), skater=document.getElementById('skater'),
+      ball=document.getElementById('ball'), tc=document.getElementById('timecode'),
+      card=document.getElementById('card'), cardTc=document.getElementById('cardTc'),
+      mskater=document.getElementById('mskater'), mball=document.getElementById('mball'),
+      strip=document.getElementById('strip'), scrub=document.getElementById('scrub'),
+      playBtn=document.getElementById('playBtn'), stepRow=document.getElementById('stepRow'),
+      savedBar=document.getElementById('savedBar'), savedTxt=document.getElementById('savedTxt'),
+      commitLine=document.getElementById('commitLine');
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Build filmstrip thumbs
+  var thumbs=[];
+  for(var i=0;i<TOTAL;i++){
+    var t=document.createElement('div'); t.className='thumb';
+    var dot=document.createElement('i'); dot.style.left=(18+ (i/(TOTAL-1))*58)+'%';
+    dot.style.bottom=(58+Math.sin(i/(TOTAL-1)*Math.PI)*22)+'%';
+    t.appendChild(dot); strip.appendChild(t); thumbs.push(t);
+  }
+  function pose(f){
+    var p=f/(TOTAL-1), arc=Math.sin(p*Math.PI);
+    return {x:26+p*218, y:arc*86, rot:-arc*16, bx:70+p*230, by:arc*120};
+  }
+  function render(){
+    var s=pose(frame);
+    skater.style.transform='translate('+s.x+'px,'+(-s.y)+'px) rotate('+s.rot+'deg)';
+    ball.style.transform='translate('+s.bx+'px,'+(-s.by)+'px)';
+    mskater.style.transform='translate('+(s.x*0.62)+'px,'+(-s.y*0.55)+'px) rotate('+s.rot+'deg)';
+    mball.style.transform='translate('+(s.bx*0.62)+'px,'+(-s.by*0.55)+'px)';
+    var secs=(frame/3).toFixed(1);
+    tc.textContent='0:0'+secs;
+    cardTc.textContent='Frame '+(frame+1)+' of '+TOTAL;
+    scrub.value=frame;
+    thumbs.forEach(function(t,i){
+      t.classList.toggle('sel', i===frame);
+      t.classList.toggle('savedMark', saved && i===savedFrame);
+    });
+  }
+  function setPlaying(on){
+    playing=on; playBtn.textContent=on?'⏸':'▶';
+    if(on){ timer=setInterval(function(){ frame=(frame+1)%TOTAL; render(); },140); }
+    else if(timer){ clearInterval(timer); timer=null; }
+  }
+  playBtn.addEventListener('click',function(){ setPlaying(!playing); });
+  document.getElementById('backBtn').addEventListener('click',function(){ setPlaying(false); frame=Math.max(0,frame-3); render(); });
+  document.getElementById('fwdBtn').addEventListener('click',function(){ setPlaying(false); frame=Math.min(TOTAL-1,frame+3); render(); });
+  scrub.addEventListener('input',function(){ setPlaying(false); frame=+scrub.value; render(); });
+
+  // --- Peel interaction: contact != commitment ---
+  var drag=null;
+  function setPeel(dy){
+    var h=Math.max(0,Math.min(210,dy));
+    card.style.height=h+'px';
+    card.style.opacity=h>8?1:0;
+    stage.classList.toggle('peeling',h>8);
+    strip.classList.toggle('on',h>56);
+    stepRow.classList.toggle('on',h>56);
+    commitLine.style.borderTopColor = h>170 ? 'rgba(52,199,89,.95)' : 'rgba(255,255,255,.55)';
+    card.style.boxShadow = h>170 ? '0 -8px 30px rgba(52,199,89,.45)' : '0 -8px 30px rgba(0,0,0,.28)';
+    return h;
+  }
+  function endPeel(commit){
+    if(commit){ saveStill(); }
+    card.style.transition = reduced?'none':'height .28s cubic-bezier(.2,.8,.25,1), opacity .2s';
+    setPeel(0);
+    setTimeout(function(){ card.style.transition=''; },300);
+    if(!commit){ strip.classList.remove('on'); stepRow.classList.remove('on'); }
+  }
+  function saveStill(){
+    saved=true; savedFrame=frame;
+    savedTxt.textContent='Saved frame '+(frame+1)+' to Library';
+    savedBar.classList.add('on'); render();
+    strip.classList.remove('on'); stepRow.classList.remove('on');
+  }
+  stage.addEventListener('pointerdown',function(e){
+    setPlaying(false);
+    drag={x:e.clientX,y:e.clientY,frame:frame,active:true};
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove',function(e){
+    if(!drag||!drag.active) return;
+    var dy=e.clientY-drag.y, dx=e.clientX-drag.x;
+    var h=setPeel(dy);
+    if(h>56){
+      var nf=Math.max(0,Math.min(TOTAL-1, drag.frame+Math.round(dx/13)));
+      if(nf!==frame){ frame=nf; render(); }
+    }
+  });
+  function finish(e, cancelled){
+    if(!drag) return;
+    var dy=e.clientY-drag.y;
+    drag=null;
+    endPeel(!cancelled && dy>170);
+  }
+  stage.addEventListener('pointerup',function(e){ finish(e,false); });
+  stage.addEventListener('pointercancel',function(e){ finish(e,true); });
+
+  // Reduced-motion / button path into the same state
+  document.getElementById('grabBtn').addEventListener('click',function(){
+    var on=strip.classList.contains('on');
+    if(on){ strip.classList.remove('on'); stepRow.classList.remove('on'); setPeel(0); }
+    else { setPeel(120); }
+  });
+  document.getElementById('prevFrame').addEventListener('click',function(){ frame=Math.max(0,frame-1); render(); });
+  document.getElementById('nextFrame').addEventListener('click',function(){ frame=Math.min(TOTAL-1,frame+1); render(); });
+  document.getElementById('saveBtn').addEventListener('click',function(){ setPeel(0); saveStill(); });
+  document.getElementById('cancelBtn').addEventListener('click',function(){ endPeel(false); });
+  document.getElementById('undoBtn').addEventListener('click',function(){
+    saved=false; savedFrame=null; savedBar.classList.remove('on'); render();
+  });
+  document.getElementById('heartBtn').addEventListener('click',function(){
+    this.classList.toggle('on'); this.firstChild.textContent=this.classList.contains('on')?'♥':'♡';
+  });
+  document.getElementById('shareBtn').addEventListener('click',function(){
+    savedTxt.textContent='Link copied for this video'; savedBar.classList.add('on');
+  });
+  document.getElementById('infoBtn').addEventListener('click',function(){
+    savedTxt.textContent='IMG_2417 · 8 sec · Austin, Texas'; savedBar.classList.add('on');
+  });
+  document.getElementById('trashBtn').addEventListener('click',function(){
+    savedTxt.textContent='Move to Recently Deleted is off in this study'; savedBar.classList.add('on');
+  });
+  document.getElementById('editBtn').addEventListener('click',function(){
+    savedTxt.textContent='Pull down on the video to grab a frame'; savedBar.classList.add('on');
+  });
+  document.getElementById('resetBtn').addEventListener('click',function(){
+    setPlaying(false); frame=7; saved=false; savedFrame=null;
+    savedBar.classList.remove('on'); setPeel(0);
+    strip.classList.remove('on'); stepRow.classList.remove('on'); render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

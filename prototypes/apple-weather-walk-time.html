@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather — Austin</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --rainText:#8fd0ff; --dry:#8be0a4; --wet:#ffb340;
+    --labelDim:rgba(255,255,255,.60); --hair:rgba(255,255,255,.25);
+    --cardBg:rgba(88,138,200,.34);
+  }
+  html,body{height:100%}
+  body{background:#b8babc;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px 12px;color:#fff;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  /* ---------- Phone / iOS frame ---------- */
+  .phone{position:relative;width:402px;max-width:100%;height:856px;max-height:97vh;border-radius:56px;padding:3px;background:linear-gradient(150deg,#66666b 0%,#3a3a3e 30%,#58585d 52%,#2b2b2e 78%,#4c4c51 100%);box-shadow:0 40px 90px rgba(10,15,25,.50),0 6px 22px rgba(10,15,25,.35),inset 0 0 2px rgba(255,255,255,.35);flex:none}
+  .bezel{background:#000;border-radius:53px;padding:3px;height:100%}
+  .screen{border-radius:50px;height:100%;overflow:hidden;display:flex;flex-direction:column;position:relative;background:linear-gradient(180deg,#2e63ad 0%,#4a83c4 30%,#6f9fd2 58%,#93b6dd 100%)}
+  /* Side hardware buttons (titanium) */
+  .hw{position:absolute;width:3px;z-index:1}
+  .hwAction{left:-2.4px;top:168px;height:30px;border-radius:3px 0 0 3px;background:linear-gradient(90deg,#232327,#5b5b61 55%,#333337)}
+  .hwVolUp{left:-2.4px;top:214px;height:58px;border-radius:3px 0 0 3px;background:linear-gradient(90deg,#232327,#5b5b61 55%,#333337)}
+  .hwVolDn{left:-2.4px;top:280px;height:58px;border-radius:3px 0 0 3px;background:linear-gradient(90deg,#232327,#5b5b61 55%,#333337)}
+  .hwPower{right:-2.4px;top:228px;height:94px;border-radius:0 3px 3px 0;background:linear-gradient(270deg,#232327,#5b5b61 55%,#333337)}
+  /* Sky: sun glow + soft cloud masses over the gradient (Weather's animated sky, approximated) */
+  .sky{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  .sunGlow{position:absolute;top:-120px;left:-70px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(255,246,200,.85) 0%,rgba(255,240,180,.35) 34%,rgba(255,240,180,0) 68%)}
+  .cloud{position:absolute;border-radius:50%;background:radial-gradient(ellipse at center,rgba(255,255,255,.55) 0%,rgba(255,255,255,.22) 55%,rgba(255,255,255,0) 75%);filter:blur(18px)}
+  /* ---------- Status bar + Dynamic Island ---------- */
+  .statusbar{flex:none;height:56px;position:relative;display:flex;align-items:flex-start;padding:18px 30px 0 34px;z-index:8}
+  .statusbar .clock{font-size:16px;font-weight:600;letter-spacing:.01em;line-height:1}
+  .statusIcons{margin-left:auto;display:flex;align-items:center;gap:7px}
+  .island{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:126px;height:37px;background:#000;border-radius:20px}
+  .island::after{content:"";position:absolute;right:11px;top:50%;transform:translateY(-50%);width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#2b3c50,#0a0f16 70%);box-shadow:inset 0 0 2px 1px #060a10}
+  /* ---------- Scroll area ---------- */
+  .scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:2px 16px 0;scrollbar-width:none;position:relative;z-index:2}
+  .scroll::-webkit-scrollbar{display:none}
+  /* ---------- Header ---------- */
+  .myLoc{text-align:center;margin-top:4px;font-size:13px;font-weight:600;letter-spacing:.06em}
+  .city{text-align:center;font-size:34px;font-weight:400;letter-spacing:.012em;line-height:1.15}
+  .tempNow{text-align:center;font-size:100px;font-weight:100;line-height:1.02;margin-left:16px;letter-spacing:-.01em}
+  .cond{text-align:center;font-size:20px;font-weight:600;line-height:1.2}
+  .hl{text-align:center;font-size:20px;font-weight:600;margin-top:1px}
+  /* ---------- Cards (Weather material) ---------- */
+  .card{background:var(--cardBg);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border-radius:20px;padding:12px 16px 14px;margin-top:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+  .cardHead{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--labelDim);text-transform:uppercase;padding-bottom:8px}
+  .cardHead svg{flex:none;opacity:.8}
+  /* ---------- Hourly / Conditions card ---------- */
+  .condHead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .condTitle{font-size:15px;font-weight:600;line-height:1.25}
+  .condSub{font-size:13px;color:var(--labelDim);margin-top:1px}
+  .metricToggle{flex:none;display:flex;gap:2px;background:rgba(20,45,80,.35);border-radius:999px;padding:2px}
+  .metricToggle button{border:0;background:transparent;width:40px;height:26px;border-radius:999px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;padding:0}
+  .metricToggle button[aria-pressed="true"]{background:rgba(255,255,255,.32)}
+  .metricToggle button:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+  .hours{display:flex;margin-top:12px;overflow-x:auto;scrollbar-width:none;margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}
+  .hours::-webkit-scrollbar{display:none}
+  .hour{flex:none;width:52px;text-align:center;min-width:0}
+  .hour .h{font-size:15px;font-weight:600;white-space:nowrap}
+  .hour .ic{height:27px;display:flex;align-items:center;justify-content:center;margin:5px 0 3px}
+  .hour .t{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+  .hour .pbar{width:16px;height:44px;margin:5px auto 0;border-radius:5px;background:rgba(255,255,255,.22);position:relative;overflow:hidden}
+  .hour .pbar i{position:absolute;left:0;right:0;bottom:0;background:#5eb2f2;border-radius:0 0 5px 5px}
+  .hour .p{font-size:13px;color:var(--rainText);font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+  .hour .w{font-size:15px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
+  .hour .wu{font-size:11px;color:var(--labelDim)}
+  /* ---------- Walk planner (the study) ---------- */
+  .walkDur{font-size:13px;color:var(--labelDim);font-weight:500;text-transform:none;letter-spacing:0}
+  .walkWhen{font-size:28px;font-weight:400;font-variant-numeric:tabular-nums;line-height:1.15}
+  .walkWhen .ampm{font-size:19px}
+  .walkLine{font-size:15px;line-height:1.35;margin-top:2px}
+  .walkLine .dry{color:var(--dry);font-weight:600} .walkLine .risk{color:var(--wet);font-weight:600} .walkLine .wet{color:#ffb59d;font-weight:600}
+  .trackWrap{position:relative;height:118px;margin-top:26px;user-select:none;-webkit-user-select:none}
+  .bar{position:absolute;bottom:22px;width:9px;border-radius:4px 4px 0 0;background:rgba(126,200,255,.55);transform:translateX(-50%)}
+  .barLbl{position:absolute;bottom:2px;transform:translateX(-50%);font-size:11px;color:var(--labelDim);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .origMark{position:absolute;top:0;bottom:22px;border:1.5px dashed rgba(255,255,255,.55);border-radius:9px;pointer-events:none}
+  .origLbl{position:absolute;top:-15px;transform:translateX(-50%);font-size:10px;color:var(--labelDim);white-space:nowrap;pointer-events:none}
+  .win{position:absolute;top:0;bottom:22px;border-radius:9px;background:rgba(255,255,255,.24);border:2px solid #fff;cursor:grab;touch-action:none;outline:none;transition:transform .15s,background .15s;z-index:3}
+  .win:active{cursor:grabbing}
+  .win.lifted{transform:scale(1.045);background:rgba(255,255,255,.34);box-shadow:0 8px 22px rgba(0,0,0,.28)}
+  .win.dryB{border-color:var(--dry)} .win.wetB{border-color:var(--wet)}
+  .win:focus-visible{box-shadow:0 0 0 3px rgba(255,255,255,.55)}
+  .win .grip{position:absolute;left:50%;bottom:5px;transform:translateX(-50%);width:22px;height:4px;border-radius:2px;background:rgba(255,255,255,.85)}
+  .win .winTime{position:absolute;left:50%;top:5px;transform:translateX(-50%);font-size:10px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.02em;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+  .hintLine{font-size:12.5px;color:var(--labelDim);margin-top:2px;min-height:16px}
+  .toast{display:none;margin-top:10px;border-top:.5px solid var(--hair);padding:9px 0 0;font-size:13px;align-items:center;gap:8px}
+  .toast.on{display:flex}
+  .toast button{margin-left:auto;background:none;border:0;color:#cfe4ff;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex:none;padding:2px 0}
+  /* ---------- 10-day ---------- */
+  .dRow{display:flex;align-items:center;height:44px;border-top:.5px solid var(--hair);font-size:17px}
+  .dRow:first-of-type{border-top:0}
+  .dRow .d{width:86px;font-weight:500;flex:none}
+  .dRow .ic{width:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none}
+  .dRow .ic .pp{font-size:12px;color:var(--rainText);font-weight:600;font-variant-numeric:tabular-nums;line-height:1;margin-top:1px}
+  .dRow .lo{color:rgba(255,255,255,.5);width:32px;text-align:right;font-variant-numeric:tabular-nums;flex:none}
+  .dRow .hi{width:32px;text-align:right;font-variant-numeric:tabular-nums;flex:none}
+  .rangeTrack{flex:1;height:5px;border-radius:3px;margin:0 10px;background:rgba(10,35,70,.22);position:relative}
+  .rangeFill{position:absolute;top:0;bottom:0;border-radius:3px}
+  .nowDot{position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(20,50,90,.35);transform:translate(-50%,-50%)}
+  /* ---------- Footer chrome ---------- */
+  .resetRow{display:flex;justify-content:center;padding:12px 0 6px}
+  .resetRow button{background:rgba(255,255,255,.14);border:.5px solid rgba(255,255,255,.25);color:#fff;border-radius:999px;font-size:12px;font-weight:500;padding:5px 13px;cursor:pointer;font-family:inherit}
+  /* iOS 26 Liquid Glass toolbar: floating glass buttons, no bar */
+  .toolbar{flex:none;position:relative;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:6px 16px 2px}
+  .glassBtn{width:56px;height:56px;border-radius:50%;background:rgba(140,180,230,.32);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -1px 1px rgba(255,255,255,.12),0 6px 18px rgba(20,50,95,.18);display:flex;align-items:center;justify-content:center}
+  .glassCapsule{height:56px;border-radius:999px;padding:0 18px;background:rgba(140,180,230,.32);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -1px 1px rgba(255,255,255,.12),0 6px 18px rgba(20,50,95,.18);display:flex;align-items:center;gap:9px}
+  .glassCapsule .dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.45)}
+  .glassCapsule .dot.on{background:#fff}
+  .homeBar{width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.92);margin:8px auto 9px;flex:none;position:relative;z-index:5}
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important;animation:none !important} }
+</style>
+</head>
+<body>
+<div class="phone">
+  <span class="hw hwAction" aria-hidden="true"></span>
+  <span class="hw hwVolUp" aria-hidden="true"></span>
+  <span class="hw hwVolDn" aria-hidden="true"></span>
+  <span class="hw hwPower" aria-hidden="true"></span>
+  <div class="bezel"><div class="screen">
+
+  <div class="sky" aria-hidden="true">
+    <div class="sunGlow"></div>
+    <div class="cloud" style="top:40px;right:-90px;width:340px;height:150px"></div>
+    <div class="cloud" style="top:120px;left:-120px;width:320px;height:140px"></div>
+    <div class="cloud" style="top:300px;right:-140px;width:360px;height:160px;opacity:.7"></div>
+    <div class="cloud" style="bottom:-60px;left:-80px;width:380px;height:170px;opacity:.8"></div>
+  </div>
+
+  <!-- iOS status bar -->
+  <div class="statusbar">
+    <span class="clock">9:41</span>
+    <div class="island"></div>
+    <div class="statusIcons" aria-hidden="true">
+      <svg width="18" height="11" viewBox="0 0 18 11" fill="#fff"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+      <svg width="16" height="11" viewBox="0 0 16 12" fill="#fff"><path d="M8 9.6a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8zM8 5.4c1.7 0 3.3.67 4.5 1.87l-1.6 1.6A4.4 4.4 0 0 0 8 7.8c-1.1 0-2.13.4-2.9 1.07L3.5 7.27A6.36 6.36 0 0 1 8 5.4zM8 1c2.9 0 5.66 1.15 7.7 3.2L14.1 5.8A8.9 8.9 0 0 0 8 3.3c-2.3 0-4.5.9-6.1 2.5L.3 4.2A10.9 10.9 0 0 1 8 1z" transform="scale(0.92)"/></svg>
+      <svg width="27" height="12" viewBox="0 0 27 12"><rect x="0.5" y="0.5" width="22" height="11" rx="3.5" fill="none" stroke="rgba(255,255,255,.45)"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#fff"/><path d="M24.5 4v4a2.2 2.2 0 0 0 0-4z" fill="rgba(255,255,255,.5)"/></svg>
+    </div>
+  </div>
+
+  <div class="scroll">
+    <!-- Location header -->
+    <div class="myLoc">MY LOCATION</div>
+    <div class="city">Austin</div>
+    <div class="tempNow">64°</div>
+    <div class="cond">Mostly Cloudy</div>
+    <div class="hl">H:71°&nbsp;&nbsp;L:58°</div>
+
+    <!-- Hourly forecast: the iOS 26 "Conditions" card -->
+    <div class="card">
+      <div class="condHead">
+        <div>
+          <div class="condTitle">Conditions</div>
+          <div class="condSub" id="condSub">Temperature (°F)</div>
+        </div>
+        <div class="metricToggle" role="group" aria-label="Hourly metric">
+          <button type="button" id="mtTemp" aria-pressed="true" aria-label="Temperature"></button>
+          <button type="button" id="mtPrecip" aria-pressed="false" aria-label="Precipitation"></button>
+          <button type="button" id="mtWind" aria-pressed="false" aria-label="Wind"></button>
+        </div>
+      </div>
+      <div class="hours" id="hours"></div>
+    </div>
+
+    <!-- Morning walk planner : the microinteraction -->
+    <div class="card" aria-label="Morning walk planner">
+      <div class="cardHead">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="13.2" cy="4.4" r="2.1"/><path d="M12.6 7.2c-.5-.2-1.1 0-1.4.5l-1.9 3.1-2.2 1.1c-.5.3-.7.9-.4 1.4.3.5.9.7 1.4.4l2.7-1.4c.2-.1.4-.3.6-.5l.9-1.5-.7 3.2-1.9 2.6.6 3.3c.1.6.6 1 1.2.9.6-.1 1-.7.9-1.3l-.7-3.7c0-.3.1-.6.2-.8l1.6-2.1c.2-.2.3-.5.4-.8l.8-3.4 1.3 1.5.5 2.2c.1.6.7 1 1.3.8.6-.1 1-.7.8-1.3l-.6-2.6c-.1-.3-.2-.5-.4-.7l-2.1-2.4c-.2-.2-.4-.4-.7-.5zM9.9 12.4l-1.8 5.9c-.2.6.1 1.2.7 1.4.6.2 1.2-.1 1.4-.7l1.9-6.2z"/></svg>
+        <span>Morning Walk</span>
+        <span class="walkDur" style="margin-left:auto">1 hr</span>
+      </div>
+      <div class="walkWhen" id="timeVal">8:00–9:00 <span class="ampm">AM</span></div>
+      <p class="walkLine"><span id="rainVal">38% rain</span> <span id="rainNote">during the walk. Heaviest around 9 AM.</span></p>
+      <div class="trackWrap" id="trackWrap">
+        <div id="grid"></div>
+        <div class="origMark" id="origMark"></div>
+        <div class="origLbl" id="origLbl">planned</div>
+        <div class="win" id="win" role="slider" tabindex="0" aria-label="Walk window. Drag to move it across the morning, or use arrow keys. Enter sets the walk, Escape cancels." aria-valuemin="0" aria-valuemax="20" aria-valuenow="4" aria-valuetext="8:00 to 9:00 AM, 38 percent rain">
+          <span class="winTime" id="winTime">8–9</span><span class="grip"></span>
+        </div>
+      </div>
+      <p class="hintLine" id="hintLine">Slide the window to a drier hour — it sets when you let go.</p>
+      <div class="toast" id="toast"><span id="toastTxt"></span><button id="toastBtn" type="button">Undo</button></div>
+    </div>
+
+    <!-- 10-day forecast -->
+    <div class="card days">
+      <div class="cardHead">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        <span>10-Day Forecast</span>
+      </div>
+      <div id="dayRows"></div>
+    </div>
+
+    <div class="resetRow"><button id="resetBtn" type="button">Reset study</button></div>
+  </div>
+
+  <!-- Weather bottom toolbar: iOS 26 floating glass -->
+  <div class="toolbar">
+    <div class="glassBtn" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zm0 0v14m6-12v14"/></svg>
+    </div>
+    <div class="glassCapsule" aria-hidden="true">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><path d="M21.9 2.1 11 13l-2.5 7.5L21.9 2.1zM11 13l10.9-10.9" opacity=".95"/><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    </div>
+    <div class="glassBtn" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9"><path d="M8.5 6h12M8.5 12h12M8.5 18h12"/><circle cx="4" cy="6" r="1.15" fill="#fff" stroke="none"/><circle cx="4" cy="12" r="1.15" fill="#fff" stroke="none"/><circle cx="4" cy="18" r="1.15" fill="#fff" stroke="none"/></svg>
+    </div>
+  </div>
+  <div class="homeBar"></div>
+</div></div></div>
+
+<script>
+(function(){
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- Inline SVG weather icons, drawn in Apple Weather's style ---- */
+  function iconSun(s){ return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#ffd60a" stroke-width="1.9" stroke-linecap="round"><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19"/></g><circle cx="12" cy="12" r="4.1" fill="#ffd60a"/></svg>'; }
+  function iconCloud(s,fill){ return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h9.7a4.4 4.4 0 0 0 .8-8.7 6 6 0 0 0-11.6 1.3A3.9 3.9 0 0 0 7 18.5z" fill="'+(fill||'#e9eef3')+'"/></svg>'; }
+  function iconCloudSun(s){ return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#ffd60a" stroke-width="1.7" stroke-linecap="round"><path d="M7 2.4v1.8M2.6 6.6l1.5 1M11.4 6.6l1.5-1"/></g><circle cx="7.6" cy="7.4" r="3" fill="#ffd60a"/><path d="M9.5 20h8.2a4 4 0 0 0 .7-7.9 5.4 5.4 0 0 0-10.5 1.2A3.5 3.5 0 0 0 9.5 20z" fill="#e9eef3"/></svg>'; }
+  function iconRain(s,heavy){ return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15.5h9.7a4.4 4.4 0 0 0 .8-8.7 6 6 0 0 0-11.6 1.3A3.9 3.9 0 0 0 7 15.5z" fill="#dfe7ee"/><g stroke="#64b5f6" stroke-width="1.9" stroke-linecap="round"><path d="M8.5 18l-1 2.4M13 18l-1 2.4M17.5 18l-1 2.4"/></g></svg>'; }
+  function iconDrizzle(s){ return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15.5h9.7a4.4 4.4 0 0 0 .8-8.7 6 6 0 0 0-11.6 1.3A3.9 3.9 0 0 0 7 15.5z" fill="#dfe7ee"/><g fill="#64b5f6"><circle cx="8.6" cy="18.6" r="1.05"/><circle cx="13" cy="20" r="1.05"/><circle cx="17.4" cy="18.6" r="1.05"/></g></svg>'; }
+  function iconDrop(s){ return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.7S5.8 10 5.8 14.6a6.2 6.2 0 0 0 12.4 0C18.2 10 12 2.7 12 2.7z" fill="#fff"/></svg>'; }
+  function iconWind(s){ return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 8h9.5a2.8 2.8 0 1 0-2.8-2.8M2 12.5h14.5a2.8 2.8 0 1 1-2.8 2.8M3 17h6"/></svg>'; }
+  function iconArrow(deg,s){ return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" style="transform:rotate('+deg+'deg)" aria-hidden="true"><path d="M12 3l5 9h-3.4v9h-3.2V12H7z" fill="#fff"/></svg>'; }
+
+  /* ---- Data (fictional) ---- */
+  // Morning in 15-minute steps, 7:00 AM (step 0) to 1:00 PM (step 24).
+  // Rain chance % per step: dry early, a shower band 9-11, clearing after.
+  var RAIN=[4,3,5,8, 14,22,34,46, 58,66,72,68, 60,52,44,36, 27,20,14,10, 7,5,4,3, 2];
+  var TEMP0=59, TEMP1=69; // 59 at 7 AM rising to 69 by 1 PM
+  var WIND=[8,10,12,14,13,11,9,8];       // mph per hour, 7 AM..2 PM
+  var WDIR=[40,55,70,85,80,65,50,45];     // arrow direction per hour
+  var DUR=4;              // walk length: 4 steps = 1 hour
+  var STEPS=RAIN.length-DUR; // last valid start step = 20 (12:00 PM)
+  var ORIGINAL=4;         // planned walk: 8:00-9:00 AM
+
+  var wrap=document.getElementById('trackWrap'), win=document.getElementById('win'),
+      grid=document.getElementById('grid'), origMark=document.getElementById('origMark'),
+      origLbl=document.getElementById('origLbl'), winTime=document.getElementById('winTime'),
+      timeVal=document.getElementById('timeVal'), rainVal=document.getElementById('rainVal'),
+      rainNote=document.getElementById('rainNote'),
+      hint=document.getElementById('hintLine'),
+      toast=document.getElementById('toast'), toastTxt=document.getElementById('toastTxt');
+
+  var committed=ORIGINAL, previous=null, drag=null, kbPreview=null;
+
+  function fmt(step){
+    var mins=7*60+step*15, h=Math.floor(mins/60), m=mins%60;
+    var ap=h>=12?'PM':'AM', hh=h>12?h-12:h;
+    return hh+':'+(m<10?'0':'')+m;
+  }
+  function fmtRange(s){ return fmt(s)+'–'+fmt(s+DUR)+' '+(((7*60+(s+DUR)*15)>=720)?'PM':'AM'); }
+  function exposure(s){
+    var sum=0;
+    for(var i=s;i<s+DUR;i++){ sum+=RAIN[i]; }
+    return Math.round(sum/DUR);
+  }
+  function verdict(p){ return p<15?'dry':(p<40?'risk':'wet'); }
+  function verdictWord(p){ return p<15?'Dry the whole walk':(p<40?'Light rain risk':'Rain likely'); }
+  function peakNote(s){
+    var pk=s; for(var i=s;i<s+DUR;i++){ if(RAIN[i]>RAIN[pk]) pk=i; }
+    if(RAIN[pk]<10) return 'during the walk. No rain expected in this window.';
+    return 'during the walk. Heaviest around '+fmt(pk)+( (7*60+pk*15)>=720 ?' PM.':' AM.');
+  }
+
+  /* ---- Hourly "Conditions" card: Temperature / Precipitation / Wind views ---- */
+  var metric='temp';
+  var HICONS=[iconCloud(24),iconCloud(24),iconDrizzle(24),iconRain(24),iconRain(24),iconDrizzle(24),iconCloud(24),iconCloudSun(24)];
+  function hourLabel(h){
+    var hr=7+h; if(h===0) return 'Now';
+    return (hr>12?hr-12:hr)+((hr>=12)?'PM':'AM');
+  }
+  function buildHours(){
+    var html='';
+    for(var h=0;h<8;h++){
+      var step=Math.min(h*4,24), temp=Math.round(TEMP0+(TEMP1-TEMP0)*step/24), rp=RAIN[h*4];
+      html+='<div class="hour"><div class="h">'+hourLabel(h)+'</div>';
+      if(metric==='temp'){
+        html+='<div class="ic">'+HICONS[h]+'</div><div class="t">'+temp+'°</div>';
+      } else if(metric==='precip'){
+        html+='<div class="pbar"><i style="height:'+Math.max(4,rp)+'%"></i></div><div class="p">'+rp+'%</div>';
+      } else {
+        html+='<div class="ic">'+iconArrow(WDIR[h],22)+'</div><div class="w">'+WIND[h]+'</div><div class="wu">mph</div>';
+      }
+      html+='</div>';
+    }
+    document.getElementById('hours').innerHTML=html;
+    document.getElementById('condSub').textContent =
+      metric==='temp' ? 'Temperature (°F)' : metric==='precip' ? 'Chance of Precipitation' : 'Wind (mph)';
+  }
+  var mtBtns={temp:document.getElementById('mtTemp'), precip:document.getElementById('mtPrecip'), wind:document.getElementById('mtWind')};
+  mtBtns.temp.innerHTML=iconCloudSun(17); mtBtns.precip.innerHTML=iconDrop(15); mtBtns.wind.innerHTML=iconWind(16);
+  function setMetric(m){
+    metric=m;
+    for(var k in mtBtns){ mtBtns[k].setAttribute('aria-pressed', k===m ? 'true' : 'false'); }
+    buildHours();
+  }
+  mtBtns.temp.addEventListener('click', function(){ setMetric('temp'); });
+  mtBtns.precip.addEventListener('click', function(){ setMetric('precip'); });
+  mtBtns.wind.addEventListener('click', function(){ setMetric('wind'); });
+
+  function buildDays(){
+    var days=[
+      ['Today', iconDrizzle(22), 80, 58, 71],
+      ['Thu',   iconSun(22),     0, 55, 74],
+      ['Fri',   iconCloudSun(22),0, 57, 76],
+      ['Sat',   iconRain(22),    90, 60, 69],
+      ['Sun',   iconCloud(22),   20, 59, 70],
+      ['Mon',   iconSun(22),     0, 56, 73],
+      ['Tue',   iconCloudSun(22),10, 58, 75],
+      ['Wed',   iconRain(22),    60, 61, 68],
+      ['Thu',   iconDrizzle(22), 40, 60, 70],
+      ['Fri',   iconSun(22),     0, 57, 74]
+    ];
+    var GMIN=54, GMAX=77, NOWTEMP=64;
+    function grad(lo,hi){
+      // Weather's range bars run blue -> green -> yellow -> orange with temperature
+      function col(t){ if(t<58) return '#5eb2f2'; if(t<64) return '#66d4a5'; if(t<70) return '#a8d95e'; if(t<74) return '#ffd60a'; return '#ff9f0a'; }
+      return 'linear-gradient(90deg,'+col(lo)+','+col(hi)+')';
+    }
+    var html='';
+    for(var i=0;i<days.length;i++){
+      var dy=days[i], left=((dy[3]-GMIN)/(GMAX-GMIN)*100).toFixed(1), width=((dy[4]-dy[3])/(GMAX-GMIN)*100).toFixed(1);
+      var dot = i===0 ? '<span class="nowDot" style="left:'+(((NOWTEMP-GMIN)/(GMAX-GMIN)*100).toFixed(1))+'%"></span>' : '';
+      html+='<div class="dRow"><span class="d">'+dy[0]+'</span><span class="ic">'+dy[1]+(dy[2]>=10?'<span class="pp">'+dy[2]+'%</span>':'')+'</span><span class="lo">'+dy[3]+'°</span><span class="rangeTrack"><span class="rangeFill" style="left:'+left+'%;width:'+width+'%;background:'+grad(dy[3],dy[4])+'"></span>'+dot+'</span><span class="hi">'+dy[4]+'°</span></div>';
+    }
+    document.getElementById('dayRows').innerHTML=html;
+  }
+
+  function buildBars(){
+    var W=wrap.clientWidth||329, ghtml='';
+    for(var s=0;s<RAIN.length;s+=2){
+      var x=(s/(RAIN.length-1))*(W-8)+4;
+      var bh=6+RAIN[s]*0.62;
+      ghtml+='<div class="bar" style="left:'+x+'px;height:'+bh+'px"></div>';
+      if(s%4===0){ var hr2=7+s/4; var lab=(hr2>12?hr2-12:hr2)+' '+(hr2>=12?'PM':'AM'); ghtml+='<div class="barLbl" style="left:'+x+'px">'+lab+'</div>'; }
+    }
+    grid.innerHTML=ghtml;
+  }
+
+  function geom(){
+    var W=wrap.clientWidth||329;
+    return {W:W, stepPx:W/STEPS, winW:W*DUR/STEPS};
+  }
+  function draw(startStep, isPreview){
+    var g=geom();
+    win.style.width=g.winW+'px';
+    win.style.left=(startStep*g.stepPx)+'px';
+    origMark.style.width=g.winW+'px';
+    origMark.style.left=(ORIGINAL*g.stepPx)+'px';
+    origLbl.style.left=((ORIGINAL+DUR/2)*g.stepPx)+'px';
+    var sR=Math.round(startStep), p=exposure(sR), v=verdict(p);
+    winTime.textContent=fmt(sR).replace(':00','')+'–'+fmt(sR+DUR).replace(':00','');
+    var r=fmtRange(sR), ap=r.slice(-2);
+    timeVal.innerHTML=r.slice(0,-2)+'<span class="ampm">'+ap+'</span>';
+    rainVal.textContent=p+'% rain';
+    rainVal.className=v;
+    rainNote.textContent='during the walk. '+peakNote(sR).split('. ')[1];
+    win.classList.toggle('dryB', v==='dry' && !!isPreview);
+    win.classList.toggle('wetB', v==='wet' && !!isPreview);
+    win.setAttribute('aria-valuenow', sR);
+    win.setAttribute('aria-valuetext', fmtRange(sR)+', '+p+' percent rain, '+verdictWord(p));
+    if(isPreview){
+      if(sR===ORIGINAL) hint.textContent='Back at your planned time — let go to cancel.';
+      else if(v==='dry') hint.textContent=verdictWord(p)+' — let go to move the walk here.';
+      else hint.textContent=verdictWord(p)+' — keep sliding or let go to set it.';
+    } else {
+      hint.textContent = sR===ORIGINAL ? 'Slide the window to a drier hour — it sets when you let go.'
+                                       : 'Walk set. Drag the window again to move it.';
+    }
+  }
+  function animateTo(step){
+    if(reduced){ committed=step; draw(committed,false); return; }
+    var from=committed, t0=null;
+    function tick(ts){
+      if(!t0) t0=ts;
+      var k=Math.min(1,(ts-t0)/200), e=1-Math.pow(1-k,3);
+      draw(from+(step-from)*e,false);
+      if(k<1) requestAnimationFrame(tick); else { committed=step; draw(committed,false); }
+    }
+    requestAnimationFrame(tick);
+  }
+  function commit(step){
+    previous=committed;
+    animateTo(step);
+    toastTxt.textContent='Walk moved to '+fmtRange(step)+' · '+exposure(step)+'% rain';
+    document.getElementById('toastBtn').textContent='Undo';
+    toast.classList.add('on');
+  }
+
+  /* --- Drag: contact lifts the window; moving previews; release commits; back at the start cancels --- */
+  function stepFromEvent(e){
+    var r=wrap.getBoundingClientRect(), g=geom();
+    var x=e.clientX-r.left-g.winW/2;
+    return Math.max(0, Math.min(STEPS, Math.round(x/g.stepPx)));
+  }
+  win.addEventListener('pointerdown', function(e){
+    e.preventDefault();
+    drag={start:committed, step:committed, moved:false};
+    win.setPointerCapture(e.pointerId);
+    win.classList.add('lifted');
+  });
+  win.addEventListener('pointermove', function(e){
+    if(!drag) return;
+    var s=stepFromEvent(e);
+    if(s!==drag.step){ drag.step=s; drag.moved=true; }
+    draw(s,true);
+  });
+  function finish(cancelled){
+    if(!drag) return;
+    var d=drag; drag=null;
+    win.classList.remove('lifted');
+    if(cancelled || !d.moved){ draw(committed,false); return; }
+    if(d.step===d.start){ draw(committed,false); return; }
+    commit(d.step);
+  }
+  win.addEventListener('pointerup', function(){ finish(false); });
+  win.addEventListener('pointercancel', function(){ finish(true); });
+
+  /* Keyboard: arrows preview, Enter commits, Escape cancels to the committed slot */
+  win.addEventListener('keydown', function(e){
+    var base=(kbPreview!==null?kbPreview:committed), p=null;
+    if(e.key==='ArrowLeft') p=Math.max(0,base-1);
+    else if(e.key==='ArrowRight') p=Math.min(STEPS,base+1);
+    else if(e.key==='Enter' && kbPreview!==null){ e.preventDefault(); var s=kbPreview; kbPreview=null; if(s!==committed) commit(s); else draw(committed,false); return; }
+    else if(e.key==='Escape'){ kbPreview=null; draw(committed,false); return; }
+    else return;
+    e.preventDefault(); kbPreview=p; draw(p,true);
+  });
+  win.addEventListener('blur', function(){ if(kbPreview!==null){ kbPreview=null; draw(committed,false); } });
+
+  document.getElementById('toastBtn').addEventListener('click', function(){
+    if(previous!==null){ var p=previous; previous=null; animateTo(p); }
+    toast.classList.remove('on');
+  });
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    previous=null; kbPreview=null; toast.classList.remove('on');
+    committed=ORIGINAL; draw(committed,false);
+  });
+  window.addEventListener('resize', function(){ buildBars(); draw(kbPreview!==null?kbPreview:committed, kbPreview!==null); });
+
+  buildHours();
+  buildDays();
+  buildBars();
+  draw(committed,false);
+})();
+</script>
+</body>
+</html>

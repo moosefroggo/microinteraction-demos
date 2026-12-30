@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photos — Video</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --ink:#111113;
+    --ink2:rgba(60,60,67,.62);
+    --glass:rgba(255,255,255,.74);
+    --glassBorder:rgba(0,0,0,.05);
+    --glassShadow:0 6px 22px rgba(0,0,0,.13),0 1px 4px rgba(0,0,0,.08),inset 0 1px 0 rgba(255,255,255,.65);
+    --green:#30d158;
+    --fillGray:#8e8e93;
+  }
+  html,body{height:100%}
+  body{
+    background:#e8e8eb;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif;
+    display:flex;align-items:center;justify-content:center;min-height:100vh;padding:36px 16px;color:var(--ink);
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  }
+  /* ---------- Device: iPhone, 390x844 screen, titanium edge ---------- */
+  .phone{position:relative;width:402px;height:856px;flex:none;background:#101012;border-radius:56px;padding:6px;box-shadow:0 0 0 2px #7d7d84,0 0 0 4px #3a3a40,0 34px 90px rgba(15,15,20,.38),0 8px 24px rgba(15,15,20,.25)}
+  .screen{background:#fff;border-radius:50px;width:390px;height:844px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  /* Side hardware buttons (titanium) */
+  .hwBtn{position:absolute;width:4px;background:linear-gradient(90deg,#55555b,#333338);z-index:1}
+  .hwBtn.left{left:-6.5px;border-radius:2.5px 0 0 2.5px}
+  .hwBtn.right{right:-6.5px;border-radius:0 2.5px 2.5px 0;background:linear-gradient(270deg,#55555b,#333338)}
+  .hwBtn.action{top:122px;height:30px}
+  .hwBtn.volUp{top:172px;height:56px}
+  .hwBtn.volDown{top:236px;height:56px}
+  .hwBtn.power{top:198px;height:92px}
+
+  /* ---------- iOS status bar (dark on white, per refs) ---------- */
+  .statusbar{height:59px;flex:none;display:flex;align-items:flex-end;padding:0 30px 6px;position:relative;z-index:30;background:#fff}
+  .statusbar .clock{font-size:16px;font-weight:600;letter-spacing:-.01em;width:74px;color:var(--ink)}
+  .island{position:absolute;left:50%;top:11px;transform:translateX(-50%);width:126px;height:37px;background:#000;border-radius:20px}
+  .island::after{content:"";position:absolute;right:12px;top:50%;transform:translateY(-50%);width:10px;height:10px;border-radius:50%;background:#1c1c1e;box-shadow:inset 0 0 2px 1px #0a2a4a}
+  .statusIcons{margin-left:auto;display:flex;align-items:center;gap:7px;width:74px;justify-content:flex-end}
+  .statusIcons svg{display:block}
+
+  /* ---------- Top bar: glass circles + date capsule (iOS 26) ---------- */
+  .viewerHead{flex:none;display:flex;align-items:flex-start;justify-content:space-between;padding:6px 16px 4px;position:relative;z-index:25;background:#fff}
+  .glassBtn{width:40px;height:40px;border-radius:50%;border:.5px solid var(--glassBorder);background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);box-shadow:var(--glassShadow);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0}
+  .glassBtn:active{background:rgba(242,242,247,.9)}
+  .glassBtn svg{display:block}
+  .datePill{min-width:148px;padding:6px 18px 7px;border-radius:999px;border:.5px solid var(--glassBorder);background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);box-shadow:var(--glassShadow);text-align:center}
+  .datePill .d{font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:1.2;color:var(--ink)}
+  .datePill .t{font-size:12px;color:var(--ink2);margin-top:1px;line-height:1.2}
+
+  /* ---------- Media area ---------- */
+  .stageWrap{flex:1;display:flex;flex-direction:column;justify-content:center;position:relative;min-height:0;background:#fff}
+  .stageBox{position:relative;width:100%}
+  .stage{position:relative;width:100%;aspect-ratio:4/3;background:linear-gradient(180deg,#8ec9ee 0%,#cfeaf7 46%,#f6d9a0 46.2%,#eec27f 100%);overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+  .stage:active{cursor:grabbing}
+  .sun{position:absolute;right:46px;top:30px;width:50px;height:50px;border-radius:50%;background:#ffd94d}
+  .hill{position:absolute;left:-30px;right:-30px;bottom:104px;height:100px;background:#69a85f;border-radius:50% 50% 0 0}
+  .hill.h2{bottom:80px;background:#4f9150;opacity:.85;transform:translateX(70px)}
+  .ground{position:absolute;left:0;right:0;bottom:0;height:92px;background:#3f3f42}
+  .ramp{position:absolute;left:0;bottom:78px;width:158px;height:48px;background:#55565a;clip-path:polygon(0 100%,100% 0,100% 100%)}
+  .skater{position:absolute;width:74px;height:74px;left:34px;bottom:84px;will-change:transform;z-index:3}
+  .skater .head{position:absolute;left:31px;top:2px;width:15px;height:15px;border-radius:50%;background:#1c1c1e}
+  .skater .body{position:absolute;left:36px;top:16px;width:4px;height:26px;background:#1c1c1e;border-radius:2px;transform:rotate(14deg);transform-origin:top}
+  .skater .arm{position:absolute;left:37px;top:20px;width:26px;height:4px;background:#1c1c1e;border-radius:2px;transform:rotate(-38deg);transform-origin:left}
+  .skater .leg{position:absolute;left:36px;top:40px;width:24px;height:4px;background:#1c1c1e;border-radius:2px;transform:rotate(28deg);transform-origin:left}
+  .skater .leg.l2{transform:rotate(62deg)}
+  .skater .board{position:absolute;left:8px;top:58px;width:58px;height:7px;border-radius:4px;background:#ff453a;transform:rotate(-4deg)}
+  .ball{position:absolute;width:16px;height:16px;border-radius:50%;background:#ff9500;left:84px;bottom:164px;will-change:transform;z-index:2}
+
+  /* ---------- Playback pill (iOS 26.1 scrubber) ---------- */
+  .playbar{position:absolute;left:12px;right:12px;bottom:10px;height:48px;border-radius:999px;border:.5px solid var(--glassBorder);background:rgba(255,255,255,.78);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:var(--glassShadow);display:flex;align-items:center;gap:6px;padding:0 16px 0 18px;z-index:12;transition:height .22s ease}
+  .playbar.scrubbing{height:64px}
+  .playbar .ppBtn{border:0;background:none;padding:4px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}
+  .playbar .ppBtn:active{opacity:.5}
+  .playbar .muteBtn{border:0;background:none;padding:4px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}
+  .playbar .muteBtn:active{opacity:.5}
+  .sliderWrap{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:6px 2px;cursor:pointer;touch-action:none}
+  .scrubTime{font-size:11px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1;height:0;opacity:0;overflow:hidden;transition:opacity .18s,height .18s}
+  .playbar.scrubbing .scrubTime{height:12px;opacity:1}
+  .slider{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.06),inset 0 1px 2px rgba(0,0,0,.08);transition:height .18s}
+  .playbar.scrubbing .slider{height:10px;border-radius:5px}
+  .slider .fill{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:var(--fillGray);width:33%}
+
+  /* Peel hint + commit line */
+  .peelHint{position:absolute;left:50%;bottom:68px;transform:translateX(-50%);background:var(--glass);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);border:.5px solid var(--glassBorder);box-shadow:var(--glassShadow);color:var(--ink);font-size:12px;font-weight:500;padding:6px 12px;border-radius:999px;transition:opacity .2s;pointer-events:none;white-space:nowrap;z-index:11}
+  .stage.peeling .peelHint{opacity:0}
+  .peelHint.gone{opacity:0}
+  .commitLine{position:absolute;left:22px;right:22px;bottom:172px;border-top:2px dashed rgba(255,255,255,0);pointer-events:none;z-index:7}
+
+  /* Peeling still card */
+  .card{position:absolute;left:16px;right:16px;bottom:-6px;height:0;opacity:0;background:#fff;color:#111;border:1px solid rgba(0,0,0,.05);border-radius:14px 14px 0 0;box-shadow:0 -10px 34px rgba(0,0,0,.22);overflow:hidden;pointer-events:none;z-index:13}
+  .card .mini{position:relative;height:138px;background:linear-gradient(180deg,#8ec9ee 0%,#cfeaf7 52%,#eec27f 52.2%,#3f3f42 100%);overflow:hidden}
+  .card .mini .mskater{position:absolute;width:54px;height:54px;left:34px;bottom:24px;will-change:transform}
+  .card .mini .mskater .mhead{position:absolute;left:23px;top:1px;width:11px;height:11px;border-radius:50%;background:#1c1c1e}
+  .card .mini .mskater .mboard{position:absolute;left:4px;top:42px;width:44px;height:6px;border-radius:3px;background:#ff453a}
+  .card .mini .mball{position:absolute;width:12px;height:12px;border-radius:50%;background:#ff9500;left:64px;bottom:82px;will-change:transform}
+  .card .cap{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-size:13px}
+  .card .cap b{font-weight:600}
+  .card .cap span{color:#6e6e73;font-variant-numeric:tabular-nums}
+
+  /* ---------- Strip slot: library strip / frame-step strip ---------- */
+  .stripSlot{flex:none;padding:10px 0 0;min-height:50px}
+  /* Library strip: neighboring library items (per refs) */
+  .libStrip{display:flex;gap:3px;padding:0 10px;height:36px;align-items:center;overflow:hidden}
+  .libStrip .libThumb{flex:1;height:32px;border:0;border-radius:4px;padding:0;cursor:pointer;min-width:0;position:relative}
+  .libStrip .libThumb:active{opacity:.7}
+  .libStrip .libThumb.current{box-shadow:0 0 0 2px #fff,0 0 0 3.5px rgba(0,0,0,.55);transform:scale(1.07);z-index:1}
+  /* Frame-step strip revealed while peeling (takes the library strip's slot) */
+  .stepStrip{display:none;gap:3px;padding:0 16px;height:40px;align-items:center;overflow:hidden}
+  .stepStrip.on{display:flex}
+  .stepStrip .thumb{flex:1;height:36px;border-radius:4px;background:linear-gradient(180deg,#8ec9ee 55%,#3f3f42 55.2%);position:relative;border:1.5px solid transparent;min-width:0}
+  .stepStrip .thumb i{position:absolute;width:6px;height:6px;border-radius:50%;background:#ff9500;left:30%;bottom:60%}
+  .stepStrip .thumb.sel{border-color:var(--ink)}
+  .stepStrip .thumb.savedMark{border-color:var(--green)}
+
+  /* Step / save controls shown while a still is peeled */
+  .stepRow{display:none;align-items:center;justify-content:center;gap:8px;padding:10px 16px 2px;flex:none}
+  .stepRow.on{display:flex}
+  .stepRow button{border:.5px solid var(--glassBorder);background:var(--glass);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);box-shadow:var(--glassShadow);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:500;cursor:pointer;font-family:inherit}
+  .stepRow button:active{background:rgba(242,242,247,.95)}
+  .stepRow button.save{background:var(--ink);color:#fff;font-weight:600;border-color:transparent}
+  .stepRow button.ghost{background:transparent;box-shadow:none;border-color:transparent;color:var(--ink2)}
+
+  /* Saved confirmation (glass capsule toast) */
+  .savedBar{position:absolute;left:50%;transform:translateX(-50%);bottom:128px;z-index:40;display:none;background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);border:.5px solid var(--glassBorder);box-shadow:var(--glassShadow);border-radius:999px;padding:7px 8px 7px 12px;font-size:13px;color:var(--ink);align-items:center;gap:9px;max-width:92%;white-space:nowrap}
+  .savedBar.on{display:flex}
+  .savedBar .sthumb{width:30px;height:22px;border-radius:4px;background:linear-gradient(180deg,#8ec9ee 55%,#3f3f42 55.2%);flex:none}
+  .savedBar .check{color:#1da53f;display:flex;flex:none}
+  .savedBar button{margin-left:2px;background:rgba(0,0,0,.06);border:0;color:var(--ink);border-radius:999px;font-size:12.5px;font-weight:600;padding:5px 11px;cursor:pointer;font-family:inherit}
+
+  /* ---------- Bottom toolbar: glass groups (iOS 26) ---------- */
+  .toolbar{flex:none;display:flex;align-items:center;justify-content:space-between;padding:14px 22px 4px;background:#fff}
+  .toolCircle{width:46px;height:46px;border-radius:50%;border:.5px solid var(--glassBorder);background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);box-shadow:var(--glassShadow);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .toolCircle:active{background:rgba(242,242,247,.9)}
+  .toolGroup{height:46px;border-radius:999px;border:.5px solid var(--glassBorder);background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);box-shadow:var(--glassShadow);display:flex;align-items:center;gap:6px;padding:0 20px}
+  .toolGroup button{background:none;border:0;cursor:pointer;padding:6px 10px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+  .toolbar button:active{opacity:.5}
+  .toolbar button svg{display:block}
+  .toolbar button.faved svg path{fill:var(--ink)}
+
+  /* ---------- Home indicator + study reset ---------- */
+  .resetRow{flex:none;display:flex;justify-content:center;padding:6px 0 2px;background:#fff}
+  .resetRow button{background:none;border:0;color:rgba(0,0,0,.32);font-size:11.5px;padding:4px 10px;cursor:pointer;font-family:inherit;letter-spacing:.01em}
+  .resetRow button:active{color:rgba(0,0,0,.6)}
+  .home{width:134px;height:5px;border-radius:3px;background:rgba(0,0,0,.85);margin:4px auto 9px;flex:none}
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="hwBtn left action" aria-hidden="true"></div>
+  <div class="hwBtn left volUp" aria-hidden="true"></div>
+  <div class="hwBtn left volDown" aria-hidden="true"></div>
+  <div class="hwBtn right power" aria-hidden="true"></div>
+  <div class="screen">
+
+  <!-- iOS status bar -->
+  <div class="statusbar">
+    <div class="clock">9:41</div>
+    <div class="island"></div>
+    <div class="statusIcons" aria-hidden="true">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="#111113"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="17" height="12" viewBox="0 0 17 12" fill="#111113"><path d="M8.5 10.6a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8Z" transform="translate(0 -2.6)"/><path d="M8.5 6.9c1.9 0 3.7.75 5 2.05l-1.75 1.75A4.9 4.9 0 0 0 8.5 9.6c-1.27 0-2.43.48-3.25 1.1L3.5 8.95A7.1 7.1 0 0 1 8.5 6.9Z" transform="translate(0 -2.6)"/><path d="M8.5 3.2c2.9 0 5.6 1.15 7.55 3.05L14.3 7.99A8.6 8.6 0 0 0 8.5 5.7c-2.2 0-4.2.83-5.8 2.29L.95 6.25A11.3 11.3 0 0 1 8.5 3.2Z" transform="translate(0 -2.6)"/></svg>
+      <svg width="27" height="12" viewBox="0 0 27 12"><rect x="0.5" y="0.5" width="22" height="11" rx="3.5" fill="none" stroke="rgba(0,0,0,.4)"/><rect x="2.2" y="2.2" width="16.5" height="7.6" rx="2" fill="#111113"/><path d="M24.8 4v4a2.2 2.2 0 0 0 0-4Z" fill="rgba(0,0,0,.4)"/></svg>
+    </div>
+  </div>
+
+  <!-- Top bar: back / date capsule / more (iOS 26 Liquid Glass) -->
+  <div class="viewerHead">
+    <button class="glassBtn" id="backBtn" aria-label="Back">
+      <svg width="11" height="18" viewBox="0 0 11 18" fill="none"><path d="M9.5 1.5 2 9l7.5 7.5" stroke="#111113" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="datePill">
+      <div class="d">December 29</div>
+      <div class="t">4:12 PM</div>
+    </div>
+    <button class="glassBtn" id="moreBtn" aria-label="More options">
+      <svg width="17" height="5" viewBox="0 0 17 5" fill="#111113"><circle cx="2.5" cy="2.5" r="2.1"/><circle cx="8.5" cy="2.5" r="2.1"/><circle cx="14.5" cy="2.5" r="2.1"/></svg>
+    </button>
+  </div>
+
+  <!-- Video -->
+  <div class="stageWrap">
+    <div class="stageBox">
+      <div class="stage" id="stage" role="application" aria-label="Video player. Pull down on the paused video to peel off a still frame, then slide sideways to step through frames. Pull past the line to save it, or drag back up to cancel.">
+        <div class="sun"></div><div class="hill"></div><div class="hill h2"></div>
+        <div class="ground"></div><div class="ramp"></div>
+        <div class="ball" id="ball"></div>
+        <div class="skater" id="skater">
+          <div class="head"></div><div class="body"></div><div class="arm"></div>
+          <div class="leg"></div><div class="leg l2"></div><div class="board"></div>
+        </div>
+        <div class="commitLine" id="commitLine"></div>
+        <div class="card" id="card">
+          <div class="mini">
+            <div class="mball" id="mball"></div>
+            <div class="mskater" id="mskater"><div class="mhead"></div><div class="mboard"></div></div>
+          </div>
+          <div class="cap"><b>Still Photo</b><span id="cardTc">Frame 8 of 24</span></div>
+        </div>
+      </div>
+      <div class="peelHint" id="peelHint">Pull down to grab this frame</div>
+      <!-- Playback pill: play/pause · slider · mute (iOS 26.1) -->
+      <div class="playbar" id="playbar">
+        <button class="ppBtn" id="ppBtn" aria-label="Play">
+          <svg id="ppIcon" width="17" height="19" viewBox="0 0 18 20" fill="#111113"><path d="M2 2.1v15.8c0 1.2 1.3 1.9 2.3 1.3L16.4 11a1.6 1.6 0 0 0 0-2.7L4.3.8C3.3.2 2 .9 2 2.1Z"/></svg>
+        </button>
+        <div class="sliderWrap" id="sliderWrap" role="slider" aria-label="Video scrubber" aria-valuemin="0" aria-valuemax="23" aria-valuenow="7" aria-valuetext="Frame 8 of 24" tabindex="0">
+          <div class="scrubTime" id="scrubTime">0:02</div>
+          <div class="slider" id="slider"><div class="fill" id="sliderFill"></div></div>
+        </div>
+        <button class="muteBtn" id="muteBtn" aria-label="Unmute">
+          <svg id="muteIcon" width="22" height="19" viewBox="0 0 22 19" fill="#111113"><path d="M1.5 7.2v4.6c0 .8.7 1.5 1.5 1.5h2.7L12 18.6c.6.5 1.6.1 1.6-.7V1.1c0-.8-1-1.2-1.6-.7L5.7 5.7H3c-.8 0-1.5.7-1.5 1.5Z"/><path d="M20.4 2.4 2.4 16.8" stroke="#111113" stroke-width="1.9" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Strip slot: library strip, swapped for the frame-step strip while peeling -->
+  <div class="stripSlot">
+    <div class="libStrip" id="libStrip" aria-label="Library"></div>
+    <div class="stepStrip" id="stepStrip" aria-hidden="true"></div>
+  </div>
+
+  <!-- Step / save controls while peeling -->
+  <div class="stepRow" id="stepRow">
+    <button id="prevFrame" aria-label="Previous frame">&#8249; Frame</button>
+    <button class="save" id="saveBtn">Save Still</button>
+    <button id="nextFrame" aria-label="Next frame">Frame &#8250;</button>
+    <button class="ghost" id="cancelBtn">Cancel</button>
+  </div>
+
+  <!-- Saved confirmation -->
+  <div class="savedBar" id="savedBar">
+    <span class="check" id="savedCheck"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2.5 8.5 6.2 12 13.5 4" stroke="#1da53f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <div class="sthumb" id="savedThumb"></div>
+    <span id="savedTxt">Saved to Library</span>
+    <button id="undoBtn">Undo</button>
+  </div>
+
+  <!-- Bottom toolbar: share circle · heart/info/edit pill · trash circle -->
+  <div class="toolbar">
+    <button class="toolCircle" id="shareBtn" aria-label="Share">
+      <svg width="20" height="25" viewBox="0 0 21 26" fill="none"><path d="M10.5 1.2v13" stroke="#111113" stroke-width="1.9" stroke-linecap="round"/><path d="M5.8 5.4 10.5.7l4.7 4.7" stroke="#111113" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.4 10.4H3.2A1.7 1.7 0 0 0 1.5 12v11.3c0 .9.8 1.7 1.7 1.7h14.6c.9 0 1.7-.8 1.7-1.7V12c0-.9-.8-1.7-1.7-1.7h-2.2" stroke="#111113" stroke-width="1.9" stroke-linecap="round"/></svg>
+    </button>
+    <div class="toolGroup">
+      <button id="heartBtn" aria-label="Favorite">
+        <svg width="24" height="22" viewBox="0 0 25 23" fill="none"><path id="heartPath" d="M12.5 20.9S2.6 14.9 2.6 8.4C2.6 5 5.1 2.7 7.9 2.7c1.9 0 3.6 1 4.6 2.6 1-1.6 2.7-2.6 4.6-2.6 2.8 0 5.3 2.3 5.3 5.7 0 6.5-9.9 12.5-9.9 12.5Z" stroke="#111113" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+      <button id="infoBtn" aria-label="Information">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#111113" stroke-width="1.8"/><path d="M12 11v5.4" stroke="#111113" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.35" fill="#111113"/></svg>
+      </button>
+      <button id="editBtn" aria-label="Edit">
+        <svg width="25" height="19" viewBox="0 0 26 20" fill="none"><path d="M2 4.5h13M21 4.5h3M2 15.5h3M11 15.5h13" stroke="#111113" stroke-width="1.9" stroke-linecap="round"/><circle cx="18" cy="4.5" r="2.9" stroke="#111113" stroke-width="1.9"/><circle cx="8" cy="15.5" r="2.9" stroke="#111113" stroke-width="1.9"/></svg>
+      </button>
+    </div>
+    <button class="toolCircle" id="trashBtn" aria-label="Delete">
+      <svg width="20" height="24" viewBox="0 0 21 25" fill="none"><path d="M1.8 5.6h17.4M8.4 5.3V2.6c0-.7.6-1.3 1.3-1.3h1.6c.7 0 1.3.6 1.3 1.3v2.7M3.9 5.6l.9 16.6c.1.9.8 1.6 1.7 1.6h7.9c.9 0 1.6-.7 1.7-1.6l.9-16.6" stroke="#111113" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.6 10.4v8M12.4 10.4v8" stroke="#111113" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+  <div class="resetRow"><button id="resetBtn">Reset study</button></div>
+  <div class="home"></div>
+</div></div>
+
+<script>
+(function(){
+  var TOTAL=24, frame=7, playing=false, timer=null, muted=true, faved=false;
+  var saved=false, savedFrame=null, noticeTimer=null;
+  var stage=document.getElementById('stage'), skater=document.getElementById('skater'),
+      ball=document.getElementById('ball'),
+      card=document.getElementById('card'), cardTc=document.getElementById('cardTc'),
+      mskater=document.getElementById('mskater'), mball=document.getElementById('mball'),
+      libStrip=document.getElementById('libStrip'),
+      stepStrip=document.getElementById('stepStrip'), stepRow=document.getElementById('stepRow'),
+      savedBar=document.getElementById('savedBar'), savedTxt=document.getElementById('savedTxt'),
+      savedCheck=document.getElementById('savedCheck'), savedThumb=document.getElementById('savedThumb'),
+      commitLine=document.getElementById('commitLine'),
+      playbar=document.getElementById('playbar'),
+      sliderWrap=document.getElementById('sliderWrap'), sliderFill=document.getElementById('sliderFill'),
+      scrubTime=document.getElementById('scrubTime'),
+      ppBtn=document.getElementById('ppBtn'), ppIcon=document.getElementById('ppIcon');
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var PLAY_PATH='M2 2.1v15.8c0 1.2 1.3 1.9 2.3 1.3L16.4 11a1.6 1.6 0 0 0 0-2.7L4.3.8C3.3.2 2 .9 2 2.1Z';
+  var PAUSE_PATH='M2.5 1.8c0-1 .8-1.8 1.8-1.8h2.6c1 0 1.8.8 1.8 1.8v16.4c0 1-.8 1.8-1.8 1.8H4.3c-1 0-1.8-.8-1.8-1.8V1.8ZM11.3 1.8c0-1 .8-1.8 1.8-1.8h2.6c1 0 1.8.8 1.8 1.8v16.4c0 1-.8 1.8-1.8 1.8h-2.6c-1 0-1.8-.8-1.8-1.8V1.8Z';
+
+  // Library strip: neighboring library items (varied scenes), current item centered
+  var LIB=[
+    'linear-gradient(160deg,#f7b267,#d95d39)','linear-gradient(160deg,#74c69d,#1b4332)',
+    'linear-gradient(160deg,#a2d2ff,#3a506b)','linear-gradient(160deg,#ffd6a5,#9d6b53)',
+    'linear-gradient(160deg,#b9fbc0,#2d6a4f)','linear-gradient(160deg,#ffc8dd,#7f5539)',
+    'linear-gradient(180deg,#8ec9ee 55%,#3f3f42 55.2%)',
+    'linear-gradient(160deg,#cdb4db,#5a189a)','linear-gradient(160deg,#fdf0d5,#c8553d)',
+    'linear-gradient(160deg,#90e0ef,#023047)','linear-gradient(160deg,#e9c46a,#606c38)',
+    'linear-gradient(160deg,#f1fa8c,#6272a4)','linear-gradient(160deg,#ffadad,#6a4c93)'
+  ];
+  LIB.forEach(function(g,i){
+    var b=document.createElement('button'); b.className='libThumb'+(i===6?' current':'');
+    b.style.background=g; b.setAttribute('aria-label', i===6?'Current video':'Library item '+(i+1));
+    b.addEventListener('click',function(){
+      if(i!==6) showNotice('Only this video is included in the prototype', false, false, 'OK');
+    });
+    libStrip.appendChild(b);
+  });
+  // Step strip thumbs (one per frame, shown while peeling)
+  var thumbs=[];
+  for(var i=0;i<TOTAL;i++){
+    var t=document.createElement('div'); t.className='thumb';
+    var d=document.createElement('i'); d.style.left=(18+(i/(TOTAL-1))*58)+'%';
+    d.style.bottom=(58+Math.sin(i/(TOTAL-1)*Math.PI)*22)+'%';
+    t.appendChild(d); stepStrip.appendChild(t); thumbs.push(t);
+  }
+
+  function fmt(f){ var s=Math.round(f/3); return '0:0'+s; }
+  function pose(f){
+    var p=f/(TOTAL-1), arc=Math.sin(p*Math.PI);
+    return {x:22+p*225, y:arc*84, rot:-arc*16, bx:64+p*235, by:arc*118};
+  }
+  function render(){
+    var s=pose(frame);
+    skater.style.transform='translate('+s.x+'px,'+(-s.y)+'px) rotate('+s.rot+'deg)';
+    ball.style.transform='translate('+s.bx+'px,'+(-s.by)+'px)';
+    mskater.style.transform='translate('+(s.x*0.62)+'px,'+(-s.y*0.55)+'px) rotate('+s.rot+'deg)';
+    mball.style.transform='translate('+(s.bx*0.62)+'px,'+(-s.by*0.55)+'px)';
+    cardTc.textContent='Frame '+(frame+1)+' of '+TOTAL;
+    scrubTime.textContent=fmt(frame);
+    var pct=(frame+0.5)/TOTAL*100;
+    sliderFill.style.width=pct+'%';
+    sliderWrap.setAttribute('aria-valuenow', frame);
+    sliderWrap.setAttribute('aria-valuetext','Frame '+(frame+1)+' of '+TOTAL);
+    thumbs.forEach(function(th,i){
+      th.classList.toggle('sel', i===frame);
+      th.classList.toggle('savedMark', saved && i===savedFrame);
+    });
+  }
+  function setPlaying(on){
+    playing=on;
+    ppIcon.innerHTML='<path d="'+(on?PAUSE_PATH:PLAY_PATH)+'"/>';
+    ppBtn.setAttribute('aria-label', on?'Pause':'Play');
+    document.getElementById('peelHint').classList.toggle('gone', on);
+    if(on){ timer=setInterval(function(){ frame=(frame+1)%TOTAL; render(); },140); }
+    else if(timer){ clearInterval(timer); timer=null; }
+  }
+  ppBtn.addEventListener('click',function(e){ e.stopPropagation(); setPlaying(!playing); });
+  ppBtn.addEventListener('pointerdown',function(e){ e.stopPropagation(); });
+
+  var muteBtn=document.getElementById('muteBtn');
+  function renderMute(){
+    muteBtn.setAttribute('aria-label', muted?'Unmute':'Mute');
+    document.getElementById('muteIcon').innerHTML = muted
+      ? '<path d="M1.5 7.2v4.6c0 .8.7 1.5 1.5 1.5h2.7L12 18.6c.6.5 1.6.1 1.6-.7V1.1c0-.8-1-1.2-1.6-.7L5.7 5.7H3c-.8 0-1.5.7-1.5 1.5Z"/><path d="M20.4 2.4 2.4 16.8" stroke="#111113" stroke-width="1.9" stroke-linecap="round"/>'
+      : '<path d="M1.5 7.2v4.6c0 .8.7 1.5 1.5 1.5h2.7L12 18.6c.6.5 1.6.1 1.6-.7V1.1c0-.8-1-1.2-1.6-.7L5.7 5.7H3c-.8 0-1.5.7-1.5 1.5Z"/><path d="M16.6 6.4a4.4 4.4 0 0 1 0 6.1M19 4a8 8 0 0 1 0 11" stroke="#111113" stroke-width="1.7" stroke-linecap="round" fill="none"/>';
+  }
+  muteBtn.addEventListener('click',function(e){ e.stopPropagation(); muted=!muted; renderMute(); });
+  muteBtn.addEventListener('pointerdown',function(e){ e.stopPropagation(); });
+
+  // Pill slider scrubbing (iOS 26.1: drag the slider; time animates above the track)
+  var scrubbing=false;
+  function scrubTo(clientX){
+    var r=document.getElementById('slider').getBoundingClientRect();
+    var p=Math.max(0,Math.min(1,(clientX-r.left)/r.width));
+    var nf=Math.max(0,Math.min(TOTAL-1,Math.floor(p*TOTAL)));
+    if(nf!==frame){ frame=nf; render(); }
+  }
+  sliderWrap.addEventListener('pointerdown',function(e){ setPlaying(false); scrubbing=true; playbar.classList.add('scrubbing'); sliderWrap.setPointerCapture(e.pointerId); scrubTo(e.clientX); });
+  sliderWrap.addEventListener('pointermove',function(e){ if(scrubbing) scrubTo(e.clientX); });
+  function endScrub(){ scrubbing=false; playbar.classList.remove('scrubbing'); }
+  sliderWrap.addEventListener('pointerup',endScrub);
+  sliderWrap.addEventListener('pointercancel',endScrub);
+  sliderWrap.addEventListener('keydown',function(e){
+    if(e.key==='ArrowLeft'){ setPlaying(false); frame=Math.max(0,frame-1); render(); e.preventDefault(); }
+    if(e.key==='ArrowRight'){ setPlaying(false); frame=Math.min(TOTAL-1,frame+1); render(); e.preventDefault(); }
+  });
+
+  // --- Peel interaction: contact != commitment (unchanged from the study) ---
+  var drag=null;
+  function setPeel(dy){
+    var h=Math.max(0,Math.min(200,dy));
+    card.style.height=h+'px';
+    card.style.opacity=h>8?1:0;
+    stage.classList.toggle('peeling',h>8);
+    var on=h>56;
+    stepStrip.classList.toggle('on',on);
+    libStrip.style.display=on?'none':'flex';
+    stepRow.classList.toggle('on',on);
+    commitLine.style.borderTopColor = h>162 ? 'rgba(48,209,88,.95)' : 'rgba(255,255,255,.55)';
+    card.style.boxShadow = h>162 ? '0 -10px 34px rgba(48,209,88,.45)' : '0 -10px 34px rgba(0,0,0,.22)';
+    return h;
+  }
+  function endPeel(commit){
+    if(commit){ saveStill(); }
+    card.style.transition = reduced?'none':'height .28s cubic-bezier(.2,.8,.25,1), opacity .2s';
+    setPeel(0);
+    setTimeout(function(){ card.style.transition=''; },300);
+    if(!commit){ stepStrip.classList.remove('on'); stepRow.classList.remove('on'); libStrip.style.display='flex'; }
+  }
+  function showNotice(text, withCheck, withThumb, undoLabel){
+    savedTxt.textContent=text;
+    savedCheck.style.display=withCheck?'flex':'none';
+    savedThumb.style.display=withThumb?'block':'none';
+    document.getElementById('undoBtn').textContent=undoLabel||'Undo';
+    savedBar.classList.add('on');
+    if(noticeTimer){ clearTimeout(noticeTimer); noticeTimer=null; }
+    if(!withThumb){ noticeTimer=setTimeout(function(){ savedBar.classList.remove('on'); },2600); }
+  }
+  function saveStill(){
+    saved=true; savedFrame=frame;
+    showNotice('Saved frame '+(frame+1)+' to Library', true, true, 'Undo');
+    render();
+    stepStrip.classList.remove('on'); stepRow.classList.remove('on'); libStrip.style.display='flex';
+  }
+  stage.addEventListener('pointerdown',function(e){
+    if(e.target.closest('button')) return;
+    setPlaying(false);
+    drag={x:e.clientX,y:e.clientY,frame:frame,active:true};
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove',function(e){
+    if(!drag||!drag.active) return;
+    var dy=e.clientY-drag.y, dx=e.clientX-drag.x;
+    var h=setPeel(dy);
+    if(h>56){
+      var nf=Math.max(0,Math.min(TOTAL-1, drag.frame+Math.round(dx/13)));
+      if(nf!==frame){ frame=nf; render(); }
+    }
+  });
+  function finish(e, cancelled){
+    if(!drag) return;
+    var dy=e.clientY-drag.y;
+    drag=null;
+    endPeel(!cancelled && dy>162);
+  }
+  stage.addEventListener('pointerup',function(e){ finish(e,false); });
+  stage.addEventListener('pointercancel',function(e){ finish(e,true); });
+
+  // Button path into the same state (also the reduced-motion path)
+  document.getElementById('editBtn').addEventListener('click',function(){
+    var on=stepStrip.classList.contains('on');
+    if(on){ stepStrip.classList.remove('on'); stepRow.classList.remove('on'); libStrip.style.display='flex'; setPeel(0); }
+    else { setPlaying(false); setPeel(118); }
+  });
+  document.getElementById('prevFrame').addEventListener('click',function(){ frame=Math.max(0,frame-1); render(); });
+  document.getElementById('nextFrame').addEventListener('click',function(){ frame=Math.min(TOTAL-1,frame+1); render(); });
+  document.getElementById('saveBtn').addEventListener('click',function(){ setPeel(0); saveStill(); });
+  document.getElementById('cancelBtn').addEventListener('click',function(){ endPeel(false); });
+  document.getElementById('undoBtn').addEventListener('click',function(){
+    if(saved){ saved=false; savedFrame=null; }
+    savedBar.classList.remove('on'); render();
+  });
+  document.getElementById('heartBtn').addEventListener('click',function(){
+    faved=!faved;
+    this.classList.toggle('faved', faved);
+    document.getElementById('heartPath').setAttribute('fill', faved?'#111113':'none');
+    this.setAttribute('aria-label', faved?'Remove from Favorites':'Favorite');
+  });
+  document.getElementById('shareBtn').addEventListener('click',function(){ showNotice('Link copied for this video', false, false, 'OK'); });
+  document.getElementById('infoBtn').addEventListener('click',function(){ showNotice('IMG_2417 · 8 sec · Austin, Texas', false, false, 'OK'); });
+  document.getElementById('trashBtn').addEventListener('click',function(){ showNotice('Delete is turned off in this prototype', false, false, 'OK'); });
+  document.getElementById('backBtn').addEventListener('click',function(){ showNotice('Back to Library is turned off in this prototype', false, false, 'OK'); });
+  document.getElementById('moreBtn').addEventListener('click',function(){ showNotice('Pull down on the video to grab a frame', false, false, 'OK'); });
+  document.getElementById('resetBtn').addEventListener('click',function(){
+    setPlaying(false); frame=7; saved=false; savedFrame=null; muted=true; renderMute();
+    savedBar.classList.remove('on'); setPeel(0);
+    stepStrip.classList.remove('on'); stepRow.classList.remove('on'); libStrip.style.display='flex'; render();
+  });
+  renderMute();
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slack — Mute a channel</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:#e9e4ea;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px 0;color:#1d1c1d}
+  .phone{width:390px;max-width:96vw;height:780px;max-height:94vh;background:#fff;border-radius:28px;overflow:hidden;position:relative;box-shadow:0 18px 50px rgba(0,0,0,.30),0 0 0 1px #cbbfd0;display:flex;flex-direction:column}
+  /* Slack workspace header */
+  .ws{background:#350d36;color:#fff;padding:18px 16px 12px}
+  .ws-row{display:flex;align-items:center;gap:10px}
+  .ws-name{font-size:20px;font-weight:900;letter-spacing:-.2px}
+  .chev{opacity:.8;font-size:13px}
+  .bell{margin-left:auto;font-size:18px;opacity:.9}
+  .avatar{width:30px;height:30px;border-radius:8px;background:#2bac76;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+  .search{margin-top:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:9px 12px;color:rgba(255,255,255,.75);font-size:14px}
+  .tabs{display:flex;gap:22px;padding:11px 16px 0;background:#350d36;color:rgba(255,255,255,.65);font-size:14px;font-weight:600}
+  .tabs .on{color:#fff;border-bottom:2px solid #fff;padding-bottom:9px}
+  /* Channel list */
+  .section{padding:16px 16px 6px;font-size:15px;font-weight:700;color:#616061;display:flex;align-items:center}
+  .section span{margin-left:auto;font-size:18px;color:#616061}
+  .rowwrap{position:relative;overflow:hidden;margin:0 8px;border-radius:10px}
+  .row{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:#fff;border:0;font:inherit;padding:10px 10px;cursor:pointer;border-radius:10px;position:relative;z-index:2}
+  .row.active{background:#e8f5fb}
+  .hash{font-size:19px;color:#616061;width:20px;text-align:center;flex:none;line-height:1.2}
+  .rowmain{flex:1;min-width:0}
+  .rowtop{display:flex;align-items:baseline;gap:8px}
+  .cname{font-size:16px;font-weight:700;color:#1d1c1d;white-space:nowrap}
+  .row.active .cname{color:#1264a3}
+  .time{margin-left:auto;font-size:12px;color:#616061;flex:none}
+  .preview{font-size:14px;color:#616061;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .preview b{color:#1d1c1d;font-weight:600}
+  .badge{background:#cd2553;color:#fff;font-size:12px;font-weight:700;border-radius:11px;min-width:22px;height:20px;display:flex;align-items:center;justify-content:center;padding:0 6px;flex:none;margin-top:2px}
+  /* Target row + reveal */
+  #targetWrap{background:#f1e6f5}
+  #reveal{position:absolute;inset:0;z-index:1;background:#4a154b;color:#fff;display:flex;flex-direction:column;justify-content:center;padding:10px 14px 10px 118px;opacity:0}
+  #reveal .until{font-size:15px;font-weight:800;line-height:1.25}
+  #reveal .note{font-size:12.5px;opacity:.92;margin-top:2px;line-height:1.3}
+  #reveal .note.warn{color:#ffd57a;font-weight:700;opacity:1}
+  .ruler{display:flex;gap:4px;margin-top:8px}
+  .ruler i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.28)}
+  .ruler i.on{background:#ecb22e}
+  #targetRow{touch-action:none;transition:transform .28s cubic-bezier(.2,.8,.25,1)}
+  #targetRow.dragging{transition:none}
+  #targetRow.muted{background:#f8f8f8}
+  #targetRow.muted .cname,#targetRow.muted .preview{color:#868686}
+  .mutedtag{display:none;font-size:12.5px;color:#616061;margin-top:2px}
+  #targetRow.muted .mutedtag{display:block}
+  #targetRow.muted .preview{display:none}
+  .unmuteBtn{display:none;background:none;border:1px solid #ddd;border-radius:14px;font:inherit;font-size:12px;font-weight:700;color:#1264a3;padding:4px 10px;cursor:pointer;flex:none;margin-top:2px}
+  #targetRow.muted .unmuteBtn{display:block}
+  #targetRow.muted .badge{display:none}
+  .hint{position:absolute;bottom:86px;left:50%;transform:translateX(-50%);background:rgba(29,28,29,.94);color:#fff;font-size:13px;padding:9px 15px;border-radius:18px;white-space:nowrap;z-index:5;transition:opacity .2s;pointer-events:none;text-align:center}
+  .hint.off{opacity:0}
+  .toast{position:absolute;left:16px;right:16px;bottom:26px;background:#1d1c1d;color:#fff;border-radius:10px;padding:13px 14px;display:flex;align-items:center;gap:10px;font-size:14px;transform:translateY(130%);transition:transform .25s ease;z-index:7;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+  .toast.on{transform:translateY(0)}
+  .toast button{margin-left:auto;background:none;border:0;color:#7ac6f0;font:inherit;font-weight:800;cursor:pointer;padding:6px 4px}
+  .homebar{margin-top:auto;border-top:1px solid #e2e2e2;display:flex;justify-content:space-around;padding:10px 0 18px;color:#616061;font-size:11px;background:#fff}
+  .homebar div{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .homebar .ic{font-size:20px}
+  .homebar .on{color:#1d1c1d;font-weight:700}
+  .reset{margin-top:14px;background:#fff;border:1px solid #cbbfd0;color:#4a154b;font:inherit;font-size:14px;font-weight:700;padding:9px 20px;border-radius:20px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="ws">
+    <div class="ws-row"><div class="ws-name">Acme HQ</div><div class="chev">⌄</div><div class="bell">♢</div><div class="avatar">M</div></div>
+    <div class="search">Jump to…</div>
+  </div>
+  <div class="tabs"><div class="on">Home</div><div>DMs</div><div>Activity</div><div>Later</div></div>
+
+  <div class="section">Channels <span>＋</span></div>
+
+  <div class="rowwrap"><button class="row chan"><span class="hash">#</span><span class="rowmain"><span class="rowtop"><span class="cname">general</span><span class="time">7:41 AM</span></span><span class="preview"><b>Priya:</b> standup notes are in the doc</span></span></button></div>
+  <div class="rowwrap"><button class="row chan"><span class="hash">#</span><span class="rowmain"><span class="rowtop"><span class="cname">design</span><span class="time">7:22 AM</span></span><span class="preview"><b>Tom:</b> new crit time works for me</span></span></button></div>
+
+  <div class="rowwrap" id="targetWrap">
+    <div id="reveal" aria-hidden="true">
+      <div class="until" id="untilLabel">Release to cancel</div>
+      <div class="note" id="noteLabel">Keep dragging to mute</div>
+      <div class="ruler" id="ruler"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <button class="row" id="targetRow" aria-label="launch-noise channel. Drag left to mute.">
+      <span class="hash" id="targetHash">#</span>
+      <span class="rowmain">
+        <span class="rowtop"><span class="cname">launch-noise</span><span class="time">7:56 AM</span></span>
+        <span class="preview"><b>Bot:</b> deploy #482 finished · 14 new alerts</span>
+        <span class="mutedtag" id="mutedTag">Muted</span>
+      </span>
+      <span class="badge" id="targetBadge">38</span>
+      <span class="unmuteBtn" id="unmuteBtn" role="button" tabindex="0">Unmute</span>
+    </button>
+  </div>
+
+  <div class="rowwrap"><button class="row chan"><span class="hash">#</span><span class="rowmain"><span class="rowtop"><span class="cname">eng-updates</span><span class="time">6:58 AM</span></span><span class="preview"><b>Ana:</b> freeze starts Friday</span></span></button></div>
+  <div class="rowwrap"><button class="row chan"><span class="hash">#</span><span class="rowmain"><span class="rowtop"><span class="cname">random</span><span class="time">Yesterday</span></span><span class="preview"><b>Leo:</b> coffee run at 10?</span></span></button></div>
+
+  <div class="section">Direct messages <span>＋</span></div>
+  <div class="rowwrap"><button class="row chan"><span class="hash" style="color:#2bac76">●</span><span class="rowmain"><span class="rowtop"><span class="cname" style="font-weight:600">Priya Nair</span><span class="time">7:30 AM</span></span><span class="preview">See you at standup</span></span></button></div>
+
+  <div class="hint" id="hint">Drag #launch-noise left to mute it</div>
+  <div class="toast" id="toast"><span id="toastText"></span><button id="undoBtn">Undo</button></div>
+
+  <div class="homebar"><div class="on"><span class="ic">⌂</span>Home</div><div><span class="ic">💬</span>DMs</div><div><span class="ic">🔔</span>Activity</div><div><span class="ic">•••</span>More</div></div>
+</div>
+<button class="reset" id="resetBtn">↺ Reset study</button>
+
+<script>
+(function(){
+  var row=document.getElementById('targetRow'),
+      reveal=document.getElementById('reveal'),
+      untilLabel=document.getElementById('untilLabel'),
+      noteLabel=document.getElementById('noteLabel'),
+      ruler=document.getElementById('ruler').children,
+      hint=document.getElementById('hint'),
+      toast=document.getElementById('toast'),
+      toastText=document.getElementById('toastText'),
+      mutedTag=document.getElementById('mutedTag'),
+      hash=document.getElementById('targetHash');
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Fictional now: 7:56 AM. Next meeting: Standup 9:30–10:30 AM.
+  var stages=[
+    {until:'Release to cancel', note:'Keep dragging to mute', tag:''},
+    {until:'Muted until 8:26 AM', note:'30 minutes · back before Standup 9:30', tag:'Muted until 8:26 AM'},
+    {until:'Muted until 8:56 AM', note:'1 hour · back before Standup 9:30', tag:'Muted until 8:56 AM'},
+    {until:'Muted until 10:30 AM', note:'Covers Standup 9:30–10:30', tag:'Muted until 10:30 AM · after Standup'},
+    {until:'Muted until tomorrow 9:00 AM', note:'Through today · back tomorrow 9:00', tag:'Muted until tomorrow 9:00 AM'},
+    {until:'Muted until you turn it back on', note:'No end time', tag:'Muted'}
+  ];
+  var mutedStage=0;           // 0 = not muted
+  var dragging=false, startX=0, dx=0, startMuted=0, toastTimer=null;
+
+  function stageFor(d){
+    var a=Math.abs(d);
+    if(a<20) return 0;
+    if(a<85) return 1;
+    if(a<145) return 2;
+    if(a<205) return 3;
+    if(a<265) return 4;
+    return 5;
+  }
+  function showToast(msg, undoLabel){
+    toastText.textContent=msg;
+    document.getElementById('undoBtn').textContent=undoLabel||'Undo';
+    toast.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){toast.classList.remove('on');},4200);
+  }
+  function applyMuted(stage){
+    mutedStage=stage;
+    row.style.transform='translateX(0)';
+    reveal.style.opacity='0';
+    if(stage>0){
+      row.classList.add('muted'); hash.textContent='🔕';
+      mutedTag.textContent=stages[stage].tag;
+      hint.textContent='Drag #launch-noise right, or tap Unmute';
+      showToast(stages[stage].until.replace('Muted until','Muted until'),'Undo');
+    } else {
+      row.classList.remove('muted'); hash.textContent='#';
+      hint.textContent='Drag #launch-noise left to mute it';
+    }
+  }
+  function renderDrag(){
+    // While muted, dragging right is the reverse gesture; while unmuted, dragging left mutes.
+    var effective = startMuted>0 ? dx : dx; // dx signed
+    var stage;
+    if(startMuted>0){
+      stage = dx>70 ? 0 : startMuted; // preview only: crossing right threshold = will unmute
+      row.style.transform='translateX('+Math.max(0,Math.min(dx,290))+'px)';
+      reveal.style.opacity = dx>10 ? '1':'0';
+      reveal.style.background='#007a5a'; reveal.style.padding='10px 118px 10px 14px';
+      untilLabel.textContent = dx>70 ? 'Release to unmute' : 'Keep dragging to unmute';
+      noteLabel.textContent = dx>70 ? '#launch-noise will notify again' : 'Release to stay '+stages[startMuted].tag.toLowerCase();
+      noteLabel.className='note';
+      for(var i=0;i<ruler.length;i++) ruler[i].className = dx>70 ? 'on':'';
+    } else {
+      var clamped=Math.max(-290,Math.min(dx,0));
+      row.style.transform='translateX('+clamped+'px)';
+      stage=stageFor(clamped);
+      reveal.style.opacity = dx<-6 ? '1':'0';
+      reveal.style.background='#4a154b'; reveal.style.padding='10px 14px 10px 118px';
+      untilLabel.textContent=stages[stage].until;
+      noteLabel.textContent=stages[stage].note;
+      noteLabel.className='note';
+      for(var j=0;j<ruler.length;j++) ruler[j].className = j<stage ? 'on':'';
+    }
+    hint.classList.add('off');
+  }
+  row.addEventListener('pointerdown',function(e){
+    if(e.target.id==='unmuteBtn') return;
+    dragging=true; startMuted=mutedStage; startX=e.clientX; dx=0;
+    row.classList.add('dragging'); row.setPointerCapture(e.pointerId);
+  });
+  row.addEventListener('pointermove',function(e){
+    if(!dragging) return;
+    dx=e.clientX-startX;
+    if(startMuted===0 && dx>0) dx=0;
+    if(startMuted>0 && dx<0) dx=0;
+    renderDrag();
+  });
+  function endDrag(commit){
+    if(!dragging) return;
+    dragging=false; row.classList.remove('dragging');
+    if(!commit){ applyMuted(startMuted); hint.classList.remove('off'); return; }
+    if(startMuted>0){
+      if(dx>70){ lastUndo=startMuted; applyMuted(0); showToast('Unmuted #launch-noise','Undo'); }
+      else applyMuted(startMuted);
+    } else {
+      var stage=stageFor(dx);
+      if(stage>0) applyMuted(stage);
+      else { applyMuted(0); }
+    }
+    if(!reduced){ /* transform transition on row handles the spring/snap */ }
+    hint.classList.remove('off');
+    dx=0;
+  }
+  row.addEventListener('pointerup',function(){ endDrag(true); });
+  row.addEventListener('pointercancel',function(){ endDrag(false); });
+  document.getElementById('unmuteBtn').addEventListener('click',function(e){ e.stopPropagation(); var prev=mutedStage; applyMuted(0); showToast('Unmuted #launch-noise','Undo'); lastUndo=prev; });
+  var lastUndo=0;
+  document.getElementById('undoBtn').addEventListener('click',function(){
+    if(mutedStage>0){ applyMuted(0); }
+    else if(lastUndo>0){ applyMuted(lastUndo); lastUndo=0; }
+    else if(mutedStage===0){ /* toast was for a mute that was undone via drag */ applyMuted(0); }
+    toast.classList.remove('on');
+  });
+  document.querySelectorAll('.chan').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('.chan').forEach(function(x){x.classList.remove('active');});
+      b.classList.add('active');
+    });
+  });
+  document.getElementById('resetBtn').addEventListener('click',function(){
+    dragging=false; lastUndo=0; applyMuted(0); toast.classList.remove('on'); hint.classList.remove('off');
+    document.querySelectorAll('.chan').forEach(function(x){x.classList.remove('active');});
+  });
+  applyMuted(0);
+})();
+</script>
+</body>
+</html>

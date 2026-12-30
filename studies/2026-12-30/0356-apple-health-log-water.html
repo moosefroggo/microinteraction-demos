@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apple Health — Log water by dragging the level</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; padding:0; }
+  body {
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    background:#e9e9ec; color:#111;
+    display:flex; flex-direction:column; align-items:center;
+    padding:28px 12px 40px;
+  }
+  .phone {
+    width:390px; max-width:100%;
+    background:#f2f2f7;
+    border-radius:44px;
+    box-shadow:0 18px 50px rgba(0,0,0,.28), 0 0 0 10px #111, 0 0 0 12px #3a3a3c;
+    overflow:hidden;
+  }
+  /* status bar */
+  .statusbar {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:14px 28px 4px; font-size:15px; font-weight:600; background:#fff;
+  }
+  .statusbar .icons { display:flex; gap:6px; align-items:center; font-size:11px; letter-spacing:1px; }
+  .battery { width:25px; height:12px; border:1.5px solid #111; border-radius:3.5px; position:relative; }
+  .battery::after { content:""; position:absolute; inset:1.5px; right:6px; background:#111; border-radius:1px; }
+  /* nav */
+  .nav {
+    background:#fff; padding:6px 16px 10px;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .nav .back { color:#007aff; font-size:17px; }
+  .nav .add { color:#007aff; font-size:17px; background:none; border:0; font-family:inherit; cursor:pointer; padding:4px 0 4px 12px; }
+  .nav .add:active { opacity:.5; }
+  .titlebar { background:#fff; padding:0 16px 12px; display:flex; align-items:center; gap:9px; }
+  .drop {
+    width:30px; height:30px; border-radius:8px; background:#32ade6;
+    display:flex; align-items:center; justify-content:center; flex:0 0 auto;
+  }
+  .drop svg { display:block; }
+  h1 { font-size:28px; font-weight:700; margin:0; letter-spacing:-.4px; }
+  /* segmented */
+  .segwrap { background:#fff; padding:0 16px 14px; }
+  .seg {
+    display:flex; background:#7676801f; border-radius:9px; padding:2px;
+  }
+  .seg button {
+    flex:1; border:0; background:transparent; font-family:inherit; font-size:13px; font-weight:500;
+    padding:5px 0; border-radius:7px; color:#111; cursor:pointer;
+  }
+  .seg button.on { background:#fff; font-weight:600; box-shadow:0 1px 4px rgba(0,0,0,.18); }
+  /* main card */
+  .card { background:#fff; border-radius:12px; margin:14px 16px 0; padding:16px; }
+  .date { font-size:15px; font-weight:600; }
+  .totalrow { display:flex; align-items:baseline; gap:6px; margin-top:2px; }
+  .total { font-size:32px; font-weight:700; letter-spacing:-.5px; font-variant-numeric:tabular-nums; }
+  .unit { font-size:17px; color:#8e8e93; font-weight:500; }
+  .goal { margin-left:auto; font-size:13px; color:#8e8e93; font-variant-numeric:tabular-nums; }
+  .goalbar { height:6px; border-radius:3px; background:#e5e5ea; margin-top:10px; overflow:hidden; }
+  .goalfill { height:100%; background:#32ade6; border-radius:3px; width:37.5%; transition:width .35s cubic-bezier(.2,.8,.25,1); }
+  /* bottle */
+  .bottlezone { display:flex; gap:18px; margin-top:18px; align-items:stretch; }
+  .bottlecol { flex:0 0 150px; display:flex; flex-direction:column; align-items:center; }
+  .bottle {
+    position:relative; width:118px; height:238px; margin-top:14px;
+    cursor:grab; touch-action:none; outline:none; border-radius:0;
+  }
+  .bottle:focus-visible { box-shadow:0 0 0 3px #007aff55; border-radius:18px; }
+  .bottle.grabbing { cursor:grabbing; }
+  .cap { position:absolute; top:0; left:50%; transform:translateX(-50%); width:44px; height:14px; border-radius:5px 5px 3px 3px; background:#c7c7cc; }
+  .neck { position:absolute; top:12px; left:50%; transform:translateX(-50%); width:56px; height:18px; background:#eef6fb; border:2px solid #d4e6f2; border-bottom:0; border-radius:6px 6px 0 0; }
+  .body {
+    position:absolute; top:28px; left:0; right:0; bottom:0;
+    border:2px solid #d4e6f2; border-radius:20px; overflow:hidden; background:#f4fafd;
+  }
+  .fill {
+    position:absolute; left:0; right:0; bottom:0; height:37.5%;
+    background:linear-gradient(180deg,#5ac8fa,#32ade6);
+  }
+  .fill::before {
+    content:""; position:absolute; top:-5px; left:0; right:0; height:10px;
+    background:#5ac8fa; border-radius:50%;
+  }
+  .origline {
+    position:absolute; left:6px; right:6px; height:0; border-top:2px dashed #fff;
+    bottom:37.5%; opacity:0; pointer-events:none;
+  }
+  .bottle.grabbing .origline { opacity:.95; }
+  .ticks { position:absolute; top:44px; bottom:16px; right:8px; width:12px; pointer-events:none; }
+  .ticks i { position:absolute; right:0; width:10px; height:1.5px; background:#bcd9ea; display:block; }
+  .bubble {
+    position:absolute; left:50%; transform:translate(-50%,0);
+    top:-16px; z-index:3;
+    background:#111; color:#fff; font-size:15px; font-weight:600; font-variant-numeric:tabular-nums;
+    padding:5px 11px; border-radius:999px; white-space:nowrap;
+    opacity:0; pointer-events:none; transition:opacity .15s;
+  }
+  .bottle.grabbing .bubble { opacity:1; }
+  .bubble.neg { background:#8e8e93; }
+  .hint { font-size:13px; color:#8e8e93; margin-top:12px; text-align:center; min-height:16px; }
+  /* side readouts */
+  .side { flex:1; display:flex; flex-direction:column; gap:10px; padding-top:6px; }
+  .mini { background:#f2f2f7; border-radius:10px; padding:11px 12px; }
+  .mini .k { font-size:13px; color:#8e8e93; }
+  .mini .v { font-size:20px; font-weight:700; margin-top:1px; font-variant-numeric:tabular-nums; }
+  .mini .v small { font-size:13px; color:#8e8e93; font-weight:500; }
+  .steppers { display:none; gap:8px; }
+  .steppers button {
+    flex:1; border:0; border-radius:10px; background:#eef6fb; color:#007aff;
+    font-family:inherit; font-size:16px; font-weight:600; padding:10px 0; cursor:pointer;
+  }
+  .steppers button:active { background:#dceefb; }
+  body.reduced .steppers { display:flex; }
+  .undo {
+    display:none; border:0; width:100%; border-radius:10px; background:#111; color:#fff;
+    font-family:inherit; font-size:15px; font-weight:600; padding:11px 0; cursor:pointer;
+  }
+  .undo.show { display:block; }
+  /* log */
+  .loghead { font-size:17px; font-weight:700; margin:20px 16px 8px; }
+  .log { background:#fff; border-radius:12px; margin:0 16px; overflow:hidden; }
+  .logrow {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:12px 16px; font-size:15px;
+  }
+  .logrow + .logrow { border-top:.5px solid #e5e5ea; }
+  .logrow .t { color:#8e8e93; font-variant-numeric:tabular-nums; }
+  .logrow .a { font-weight:600; font-variant-numeric:tabular-nums; }
+  .logrow.fresh { animation:land .4s cubic-bezier(.2,.8,.25,1); }
+  @keyframes land { from { background:#e8f6fd; } to { background:#fff; } }
+  /* tab bar */
+  .tabs {
+    margin-top:22px; background:#f9f9fb; border-top:.5px solid #d1d1d6;
+    display:flex; padding:8px 10px 22px;
+  }
+  .tab { flex:1; text-align:center; font-size:10px; color:#8e8e93; }
+  .tab .ic { font-size:21px; line-height:1.1; display:block; }
+  .tab.on { color:#ff2d55; }
+  /* reset */
+  .resetrow { display:flex; justify-content:center; margin-top:18px; }
+  .reset {
+    border:0; background:#111; color:#fff; font-family:inherit; font-size:13px; font-weight:600;
+    padding:8px 16px; border-radius:999px; cursor:pointer;
+  }
+  .reset:active { opacity:.6; }
+  @media (prefers-reduced-motion: reduce) {
+    .goalfill { transition:none; }
+    .logrow.fresh { animation:none; }
+    .bubble { transition:none; }
+  }
+</style>
+</head>
+<body>
+<div class="phone" role="application" aria-label="Apple Health water">
+  <div class="statusbar"><span>3:56</span><span class="icons"><span>▂▄▆</span><span>5G</span><span class="battery"></span></span></div>
+
+  <div class="nav">
+    <span class="back">‹ Summary</span>
+    <button class="add" id="addData" type="button">Add Data</button>
+  </div>
+  <div class="titlebar">
+    <span class="drop" aria-hidden="true">
+      <svg width="15" height="19" viewBox="0 0 15 19"><path d="M7.5 0C7.5 0 0 10 0 13a7.5 7.5 0 0 0 15 0C15 10 7.5 0 7.5 0Z" fill="#fff"/></svg>
+    </span>
+    <h1>Water</h1>
+  </div>
+  <div class="segwrap">
+    <div class="seg" role="tablist" aria-label="Period">
+      <button type="button" class="on">D</button><button type="button">W</button><button type="button">M</button><button type="button">Y</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="date">Wednesday, Dec 30</div>
+    <div class="totalrow">
+      <span class="total" id="total">750</span><span class="unit">ml</span>
+      <span class="goal" id="goalText">of 2,000 ml</span>
+    </div>
+    <div class="goalbar"><div class="goalfill" id="goalFill"></div></div>
+
+    <div class="bottlezone">
+      <div class="bottlecol">
+        <div class="bottle" id="bottle" tabindex="0" role="slider"
+             aria-label="Water level. Drag up or down, or use arrow keys, then release to log."
+             aria-valuemin="0" aria-valuemax="2000" aria-valuenow="750" aria-valuetext="750 millilitres">
+          <div class="bubble" id="bubble">+0 ml</div>
+          <div class="cap"></div><div class="neck"></div>
+          <div class="body">
+            <div class="fill" id="fill"></div>
+            <div class="origline" id="origLine"></div>
+            <div class="ticks" aria-hidden="true">
+              <i style="bottom:0%"></i><i style="bottom:25%"></i><i style="bottom:50%"></i><i style="bottom:75%"></i><i style="bottom:100%"></i>
+            </div>
+          </div>
+        </div>
+        <div class="hint" id="hint">Drag the water level</div>
+      </div>
+
+      <div class="side">
+        <div class="mini"><div class="k">This drag</div><div class="v" id="dragVal">—</div></div>
+        <div class="mini"><div class="k">Glasses today</div><div class="v" id="glasses">3 <small>of 8</small></div></div>
+        <div class="mini"><div class="k">Last logged</div><div class="v" id="lastLogged">250 <small>ml · 1:20 PM</small></div></div>
+        <div class="steppers">
+          <button type="button" id="minus">− 50 ml</button>
+          <button type="button" id="plus">+ 50 ml</button>
+        </div>
+        <button class="undo" id="undo" type="button">Undo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="loghead">Today</div>
+  <div class="log" id="log">
+    <div class="logrow"><span>Water</span><span><span class="a">250 ml</span>&nbsp;&nbsp;<span class="t">1:20 PM</span></span></div>
+    <div class="logrow"><span>Water</span><span><span class="a">250 ml</span>&nbsp;&nbsp;<span class="t">10:05 AM</span></span></div>
+    <div class="logrow"><span>Water</span><span><span class="a">250 ml</span>&nbsp;&nbsp;<span class="t">7:40 AM</span></span></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab on"><span class="ic">♥</span>Summary</div>
+    <div class="tab"><span class="ic">▦</span>Browse</div>
+    <div class="tab"><span class="ic">◉</span>Sharing</div>
+  </div>
+</div>
+
+<div class="resetrow"><button class="reset" id="reset" type="button">↺ Reset study</button></div>
+
+<script>
+(function () {
+  var GOAL = 2000, MAX = 2200, START = 750, CANCEL_BAND = 25;
+  var total = START, lastAction = null; // {delta, row}
+  var bottle = document.getElementById('bottle');
+  var fill = document.getElementById('fill');
+  var origLine = document.getElementById('origLine');
+  var bubble = document.getElementById('bubble');
+  var totalEl = document.getElementById('total');
+  var goalFill = document.getElementById('goalFill');
+  var dragVal = document.getElementById('dragVal');
+  var glassesEl = document.getElementById('glasses');
+  var lastLoggedEl = document.getElementById('lastLogged');
+  var hint = document.getElementById('hint');
+  var undoBtn = document.getElementById('undo');
+  var log = document.getElementById('log');
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (reduced.matches) document.body.classList.add('reduced');
+
+  var drag = null; // {startY, startTotal, current, pointerId, keyMode}
+
+  function pct(ml) { return Math.max(0, Math.min(100, ml / GOAL * 100)); }
+  function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function nowTime() {
+    return '3:56 PM';
+  }
+  function render(ml, delta) {
+    fill.style.height = pct(ml) + '%';
+    totalEl.textContent = fmt(ml);
+    goalFill.style.width = pct(ml) + '%';
+    glassesEl.innerHTML = Math.floor(ml / 250) + ' <small>of 8</small>';
+    bottle.setAttribute('aria-valuenow', Math.round(ml));
+    bottle.setAttribute('aria-valuetext', fmt(ml) + ' millilitres');
+    if (delta === null || delta === undefined) {
+      dragVal.textContent = '—';
+    } else {
+      dragVal.textContent = (delta > 0 ? '+' : '') + fmt(delta) + ' ml';
+    }
+  }
+  function springBack() {
+    if (reduced.matches) { render(total, null); return; }
+    var from = drag ? drag.current : total, start = null;
+    function step(ts) {
+      if (!start) start = ts;
+      var t = Math.min(1, (ts - start) / 220);
+      var e = 1 - Math.pow(1 - t, 3);
+      render(from + (total - from) * e, t < 1 ? (drag ? drag.current - drag.startTotal : null) : null);
+      if (t < 1) requestAnimationFrame(step); else render(total, null);
+    }
+    requestAnimationFrame(step);
+  }
+  function commit(delta) {
+    if (Math.abs(delta) < CANCEL_BAND) { springBack(); endDrag(); return; }
+    total = Math.max(0, Math.min(MAX, total + delta));
+    var row = document.createElement('div');
+    row.className = 'logrow fresh';
+    row.innerHTML = '<span>Water</span><span><span class="a">' +
+      (delta > 0 ? '+' : '−') + ' ' + fmt(Math.abs(delta)) + ' ml</span>&nbsp;&nbsp;<span class="t">' + nowTime() + '</span></span>';
+    log.insertBefore(row, log.firstChild);
+    lastAction = { delta: delta, row: row };
+    undoBtn.classList.add('show');
+    lastLoggedEl.innerHTML = fmt(Math.abs(delta)) + ' <small>ml · ' + nowTime() + '</small>';
+    hint.textContent = 'Drag again to adjust';
+    render(total, null);
+    endDrag();
+  }
+  function endDrag() {
+    drag = null;
+    bottle.classList.remove('grabbing');
+    bubble.style.opacity = '';
+  }
+  function beginDrag(y, pointerId, keyMode) {
+    drag = { startY: y, startTotal: total, current: total, pointerId: pointerId, keyMode: !!keyMode };
+    bottle.classList.add('grabbing');
+    origLine.style.bottom = pct(total) + '%';
+    bubble.textContent = '+0 ml';
+    bubble.classList.remove('neg');
+    render(total, 0);
+  }
+  function moveDrag(y) {
+    if (!drag) return;
+    var ml = drag.startTotal + (drag.startY - y) * 4; // 4 ml per px of travel
+    ml = Math.max(0, Math.min(MAX, ml));
+    ml = Math.round(ml / 10) * 10;
+    drag.current = ml;
+    var delta = ml - drag.startTotal;
+    fill.style.height = pct(ml) + '%';
+    bubble.textContent = (delta > 0 ? '+' : delta < 0 ? '−' : '') + fmt(Math.abs(delta)) + ' ml';
+    bubble.classList.toggle('neg', delta < 0);
+    bubble.style.top = (-16 - Math.max(0, (drag.startY - y)) * 0) + 'px';
+    render(ml, delta);
+    // keep the committed total readout anchored to the preview, baseline fixed by tabular-nums
+    totalEl.textContent = fmt(ml);
+  }
+
+  bottle.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    bottle.setPointerCapture(e.pointerId);
+    beginDrag(e.clientY, e.pointerId, false);
+  });
+  bottle.addEventListener('pointermove', function (e) {
+    if (drag && !drag.keyMode) moveDrag(e.clientY);
+  });
+  bottle.addEventListener('pointerup', function (e) {
+    if (!drag || drag.keyMode) return;
+    commit(drag.current - drag.startTotal);
+  });
+  bottle.addEventListener('pointercancel', function () {
+    if (!drag || drag.keyMode) return;
+    springBack(); endDrag();
+  });
+  bottle.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!drag) beginDrag(0, null, true);
+      var d = (drag.current - drag.startTotal) + (e.key === 'ArrowUp' ? 50 : -50);
+      drag.current = Math.max(0, Math.min(MAX, drag.startTotal + d));
+      var delta = drag.current - drag.startTotal;
+      fill.style.height = pct(drag.current) + '%';
+      bubble.textContent = (delta > 0 ? '+' : delta < 0 ? '−' : '') + fmt(Math.abs(delta)) + ' ml';
+      bubble.classList.toggle('neg', delta < 0);
+      render(drag.current, delta);
+      totalEl.textContent = fmt(drag.current);
+    } else if (e.key === 'Enter' && drag) {
+      commit(drag.current - drag.startTotal);
+    } else if (e.key === 'Escape' && drag) {
+      springBack(); endDrag();
+    }
+  });
+  bottle.addEventListener('blur', function () {
+    if (drag && drag.keyMode) { springBack(); endDrag(); }
+  });
+
+  undoBtn.addEventListener('click', function () {
+    if (!lastAction) return;
+    total = Math.max(0, total - lastAction.delta);
+    if (lastAction.row && lastAction.row.parentNode) lastAction.row.parentNode.removeChild(lastAction.row);
+    lastAction = null;
+    undoBtn.classList.remove('show');
+    render(total, null);
+  });
+  document.getElementById('addData').addEventListener('click', function () { beginDrag(0, null, true); drag.current = total + 250; commit(250); });
+  document.getElementById('plus').addEventListener('click', function () { commit(50); });
+  document.getElementById('minus').addEventListener('click', function () { commit(-50); });
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.seg button').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+    });
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    total = START; lastAction = null;
+    undoBtn.classList.remove('show');
+    log.innerHTML =
+      '<div class="logrow"><span>Water</span><span><span class="a">250 ml</span>&nbsp;&nbsp;<span class="t">1:20 PM</span></span></div>' +
+      '<div class="logrow"><span>Water</span><span><span class="a">250 ml</span>&nbsp;&nbsp;<span class="t">10:05 AM</span></span></div>' +
+      '<div class="logrow"><span>Water</span><span><span class="a">250 ml</span>&nbsp;&nbsp;<span class="t">7:40 AM</span></span></div>';
+    lastLoggedEl.innerHTML = '250 <small>ml · 1:20 PM</small>';
+    hint.textContent = 'Drag the water level';
+    render(total, null);
+  });
+
+  render(total, null);
+})();
+</script>
+</body>
+</html>

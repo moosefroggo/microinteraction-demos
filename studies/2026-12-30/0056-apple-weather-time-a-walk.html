@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apple Weather — Time a walk around rain</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{--card:rgba(255,255,255,.16);--cardline:rgba(255,255,255,.28);--dim:rgba(255,255,255,.72);--rain:#7ec8ff;--dry:#8be0a4;--wet:#ffb340}
+  body{background:#cfd6dd;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px 12px;color:#fff}
+  .phone{width:390px;max-width:100%;height:844px;max-height:94vh;background:#111;border-radius:52px;padding:11px;box-shadow:0 24px 70px rgba(0,0,0,.35);flex:none}
+  .screen{border-radius:42px;height:100%;overflow:hidden;display:flex;flex-direction:column;position:relative;background:linear-gradient(180deg,#2f5d8f 0%,#4a7cae 42%,#6f97bd 100%)}
+  .notch{width:112px;height:26px;background:#111;border-radius:16px;margin:8px auto 0;flex:none;z-index:6;position:relative}
+  .scroll{flex:1;overflow:hidden;padding:6px 16px 0;display:flex;flex-direction:column}
+  .city{text-align:center;margin-top:2px}
+  .city h1{font-size:32px;font-weight:400;letter-spacing:.01em}
+  .tempNow{font-size:88px;font-weight:200;line-height:1;text-align:center;margin-left:14px}
+  .cond{text-align:center;font-size:17px;font-weight:600}
+  .hl{text-align:center;font-size:16px;font-weight:500;margin-top:1px}
+  .card{background:var(--card);border-radius:15px;padding:12px 14px;margin-top:14px;backdrop-filter:blur(6px)}
+  .card .summary{font-size:13.5px;line-height:1.35;padding-bottom:10px;border-bottom:1px solid var(--cardline)}
+  .hours{display:flex;margin-top:10px}
+  .hour{flex:1;text-align:center}
+  .hour .h{font-size:14px;font-weight:600}
+  .hour .ic{font-size:19px;margin:5px 0 3px;line-height:1.15}
+  .hour .t{font-size:16px;font-weight:600}
+  .hour .p{font-size:12px;color:var(--rain);font-weight:700;min-height:15px;font-variant-numeric:tabular-nums}
+  /* Walk planner */
+  .walkHead{display:flex;align-items:baseline;justify-content:space-between}
+  .walkHead .ttl{font-size:14px;font-weight:700}
+  .walkHead .dur{font-size:13px;color:var(--dim)}
+  .readout{display:flex;gap:10px;margin-top:11px}
+  .stat{flex:1;background:rgba(0,0,0,.14);border-radius:10px;padding:8px 11px}
+  .stat .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .stat .v.dry{color:var(--dry)} .stat .v.risk{color:var(--wet)} .stat .v.wet{color:#ff9d8a}
+  .stat .k{font-size:11.5px;color:var(--dim);margin-top:1px}
+  .trackWrap{position:relative;height:118px;margin-top:12px;user-select:none}
+  .gridLbl{position:absolute;top:0;bottom:22px;left:0;right:0}
+  .bar{position:absolute;bottom:22px;width:9px;border-radius:4px 4px 0 0;background:rgba(126,200,255,.55);transform:translateX(-50%)}
+  .barLbl{position:absolute;bottom:2px;transform:translateX(-50%);font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .origMark{position:absolute;top:0;bottom:22px;border:1.5px dashed rgba(255,255,255,.55);border-radius:9px;pointer-events:none}
+  .origLbl{position:absolute;top:-1px;transform:translateX(-50%);font-size:10px;color:var(--dim);white-space:nowrap;pointer-events:none}
+  .win{position:absolute;top:0;bottom:22px;border-radius:9px;background:rgba(255,255,255,.24);border:2px solid #fff;cursor:grab;touch-action:none;outline:none;transition:transform .15s,background .15s;z-index:3}
+  .win:active{cursor:grabbing}
+  .win.lifted{transform:scale(1.045);background:rgba(255,255,255,.34);box-shadow:0 8px 22px rgba(0,0,0,.28)}
+  .win.dryB{border-color:var(--dry)} .win.wetB{border-color:var(--wet)}
+  .win:focus-visible{box-shadow:0 0 0 3px rgba(255,255,255,.55)}
+  .win .grip{position:absolute;left:50%;bottom:5px;transform:translateX(-50%);width:22px;height:4px;border-radius:2px;background:rgba(255,255,255,.85)}
+  .win .winTime{position:absolute;left:50%;top:5px;transform:translateX(-50%);font-size:11px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+  .hintLine{font-size:12.5px;color:var(--dim);margin-top:2px;min-height:16px}
+  .toast{display:none;margin-top:10px;background:rgba(20,32,48,.88);border-radius:10px;padding:9px 12px;font-size:13px;align-items:center;gap:8px}
+  .toast.on{display:flex}
+  .toast button{margin-left:auto;background:none;border:0;color:#9ec1ff;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex:none}
+  .days{margin-top:14px}
+  .days .dHead{font-size:12px;color:var(--dim);font-weight:600;padding-bottom:6px;border-bottom:1px solid var(--cardline)}
+  .dRow{display:flex;align-items:center;padding:7px 0;border-bottom:1px solid var(--cardline);font-size:15px}
+  .dRow .d{width:86px;font-weight:500}
+  .dRow .ic{width:30px;text-align:center}
+  .dRow .lo{color:var(--dim);width:26px;text-align:right;font-variant-numeric:tabular-nums}
+  .dRow .hi{width:26px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+  .dRow .range{flex:1;height:4px;border-radius:2px;margin:0 10px;background:linear-gradient(90deg,#7ec8ff,#ffd76e)}
+  .resetRow{display:flex;justify-content:center;padding:10px 0 2px}
+  .resetRow button{background:rgba(255,255,255,.14);border:1px solid var(--cardline);color:#fff;border-radius:999px;font-size:12px;padding:5px 12px;cursor:pointer;font-family:inherit}
+  .homeBar{width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.85);margin:6px auto 8px;flex:none}
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important;animation:none !important} }
+</style>
+</head>
+<body>
+<div class="phone"><div class="screen">
+  <div class="notch"></div>
+  <div class="scroll">
+    <div class="city"><h1>Austin</h1></div>
+    <div class="tempNow">64°</div>
+    <div class="cond">Mostly Cloudy</div>
+    <div class="hl">H:71°&nbsp;&nbsp;L:58°</div>
+
+    <div class="card">
+      <p class="summary">Rain expected around 9 AM, clearing by noon. Wind gusts up to 14 mph this morning.</p>
+      <div class="hours" id="hours"></div>
+    </div>
+
+    <div class="card" aria-label="Morning walk planner">
+      <div class="walkHead"><span class="ttl">Morning walk</span><span class="dur">1 hr · drag the window</span></div>
+      <div class="readout">
+        <div class="stat"><div class="v" id="timeVal">8:00–9:00 AM</div><div class="k">Walk window</div></div>
+        <div class="stat"><div class="v" id="rainVal">38% rain</div><div class="k">Rain during the walk</div></div>
+      </div>
+      <div class="trackWrap" id="trackWrap">
+        <div class="gridLbl" id="grid"></div>
+        <div class="origMark" id="origMark"></div>
+        <div class="origLbl" id="origLbl">planned</div>
+        <div class="win" id="win" role="slider" tabindex="0" aria-label="Walk window. Drag to move it across the morning, or use arrow keys. Enter sets the walk, Escape cancels." aria-valuemin="0" aria-valuemax="20" aria-valuenow="4" aria-valuetext="8:00 to 9:00 AM, 38 percent rain">
+          <span class="winTime" id="winTime">8–9</span><span class="grip"></span>
+        </div>
+      </div>
+      <p class="hintLine" id="hintLine">Slide the window to a drier hour — it sets when you let go.</p>
+      <div class="toast" id="toast"><span id="toastTxt"></span><button id="toastBtn">Undo</button></div>
+    </div>
+
+    <div class="card days">
+      <div class="dHead">10-DAY FORECAST</div>
+      <div class="dRow"><span class="d">Today</span><span class="ic">🌦️</span><span class="lo">58°</span><span class="range"></span><span class="hi">71°</span></div>
+      <div class="dRow"><span class="d">Thu</span><span class="ic">☀️</span><span class="lo">55°</span><span class="range"></span><span class="hi">74°</span></div>
+      <div class="dRow"><span class="d">Fri</span><span class="ic">🌤️</span><span class="lo">57°</span><span class="range"></span><span class="hi">76°</span></div>
+      <div class="dRow" style="border-bottom:0"><span class="d">Sat</span><span class="ic">🌧️</span><span class="lo">60°</span><span class="range"></span><span class="hi">69°</span></div>
+    </div>
+
+    <div class="resetRow"><button id="resetBtn">↺ Reset study</button></div>
+  </div>
+  <div class="homeBar"></div>
+</div></div>
+
+<script>
+(function(){
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Morning in 15-minute steps, 7:00 AM (step 0) to 1:00 PM (step 24).
+  // Rain chance % per step: dry early, a shower band 9–11, clearing after.
+  var RAIN=[4,3,5,8, 14,22,34,46, 58,66,72,68, 60,52,44,36, 27,20,14,10, 7,5,4,3, 2];
+  var TEMP0=59, TEMP1=69; // 59° at 7 AM rising to 69° by 1 PM
+  var DUR=4;              // walk length: 4 steps = 1 hour
+  var STEPS=RAIN.length-DUR; // last valid start step = 20 (12:00 PM)
+
+  var wrap=document.getElementById('trackWrap'), win=document.getElementById('win'),
+      grid=document.getElementById('grid'), origMark=document.getElementById('origMark'),
+      origLbl=document.getElementById('origLbl'), winTime=document.getElementById('winTime'),
+      timeVal=document.getElementById('timeVal'), rainVal=document.getElementById('rainVal'),
+      hint=document.getElementById('hintLine'),
+      toast=document.getElementById('toast'), toastTxt=document.getElementById('toastTxt');
+
+  var ORIGINAL=4;         // planned walk: 8:00–9:00 AM
+  var committed=ORIGINAL, previous=null, drag=null, kbPreview=null;
+
+  function fmt(step){ // step -> "8:15"
+    var mins=7*60+step*15, h=Math.floor(mins/60), m=mins%60;
+    var ap=h>=12?'PM':'AM', hh=h>12?h-12:h;
+    return hh+':'+(m<10?'0':'')+m;
+  }
+  function fmtRange(s){ return fmt(s)+'–'+fmt(s+DUR)+' '+( (7*60+(s+DUR)*15)>=12*60 ? 'PM':'AM'); }
+  function exposure(s){
+    var sum=0,mx=0;
+    for(var i=s;i<s+DUR;i++){ sum+=RAIN[i]; if(RAIN[i]>mx) mx=RAIN[i]; }
+    return Math.round(sum/DUR);
+  }
+  function verdict(p){ return p<15?'dry':(p<40?'risk':'wet'); }
+  function verdictWord(p){ return p<15?'Dry the whole walk':(p<40?'Light rain risk':'Rain likely'); }
+
+  function buildStatic(){
+    var hours=document.getElementById('hours');
+    var icons=['☁️','☁️','🌦️','🌧️','🌧️','🌦️','☁️','🌤️'];
+    var html='';
+    for(var h=0;h<8;h++){
+      var step=h*4, temp=Math.round(TEMP0+(TEMP1-TEMP0)*step/24);
+      var label=h===0?'Now':fmt(step).split(':')[0]+' '+(fmt(step).indexOf('PM')>-1||h>=5?'PM':'AM');
+      if(h===0) label='Now'; else { var hr=7+h; label=(hr>12?hr-12:hr)+' '+(hr>=12?'PM':'AM'); }
+      html+='<div class="hour"><div class="h">'+label+'</div><div class="ic">'+icons[h]+'</div><div class="t">'+temp+'°</div><div class="p">'+(RAIN[step]>=10?'💧'+RAIN[step]+'%':'')+'</div></div>';
+    }
+    hours.innerHTML=html;
+    // Rain bars, one per 30 min for readability, labels hourly
+    var W=wrap.clientWidth||326, ghtml='';
+    for(var s=0;s<RAIN.length;s+=2){
+      var x=(s/(RAIN.length-1))* (W-8)+4;
+      var bh=6+RAIN[s]*0.62;
+      ghtml+='<div class="bar" style="left:'+x+'px;height:'+bh+'px"></div>';
+      if(s%4===0){ var hr2=7+s/4; var lab=(hr2>12?hr2-12:hr2)+' '+(hr2>=12?'PM':'AM'); ghtml+='<div class="barLbl" style="left:'+x+'px">'+lab+'</div>'; }
+    }
+    grid.innerHTML=ghtml;
+  }
+
+  function geom(){
+    var W=wrap.clientWidth||326;
+    return {W:W, stepPx:W/STEPS, winW:W*DUR/STEPS};
+  }
+  function draw(startStep, isPreview){
+    var g=geom();
+    win.style.width=g.winW+'px';
+    win.style.left=(startStep*g.stepPx)+'px';
+    origMark.style.width=g.winW+'px';
+    origMark.style.left=(ORIGINAL*g.stepPx)+'px';
+    origLbl.style.left=((ORIGINAL+ DUR/2)*g.stepPx)+'px';
+    var p=exposure(Math.round(startStep)), v=verdict(p);
+    var sR=Math.round(startStep);
+    winTime.textContent=fmt(sR).replace(':00','')+'–'+fmt(sR+DUR).replace(':00','');
+    timeVal.textContent=fmtRange(sR);
+    rainVal.textContent=p+'% rain';
+    rainVal.className='v '+(v==='dry'?'dry':v==='risk'?'risk':'wet');
+    win.classList.toggle('dryB', v==='dry' && !!isPreview);
+    win.classList.toggle('wetB', v==='wet' && !!isPreview);
+    win.setAttribute('aria-valuenow', sR);
+    win.setAttribute('aria-valuetext', fmtRange(sR)+', '+p+' percent rain, '+verdictWord(p));
+    if(isPreview){
+      if(sR===ORIGINAL) hint.textContent='Back at your planned time — let go to cancel.';
+      else if(v==='dry') hint.textContent=verdictWord(p)+' — let go to move the walk here.';
+      else hint.textContent=verdictWord(p)+' — keep sliding or let go to set it.';
+    } else {
+      hint.textContent = sR===ORIGINAL ? 'Slide the window to a drier hour — it sets when you let go.'
+                                        : 'Walk set. Drag the window again to move it.';
+    }
+  }
+  function animateTo(step){
+    if(reduced){ committed=step; draw(committed,false); return; }
+    var from=committed, t0=null;
+    function tick(ts){
+      if(!t0) t0=ts;
+      var k=Math.min(1,(ts-t0)/200), e=1-Math.pow(1-k,3);
+      draw(from+(step-from)*e,false);
+      if(k<1) requestAnimationFrame(tick); else { committed=step; draw(committed,false); }
+    }
+    requestAnimationFrame(tick);
+  }
+  function commit(step){
+    previous=committed;
+    animateTo(step);
+    toastTxt.textContent='Walk moved to '+fmtRange(step)+' · '+exposure(step)+'% rain';
+    document.getElementById('toastBtn').textContent='Undo';
+    toast.classList.add('on');
+  }
+
+  // --- Drag: contact lifts the window; moving previews; release commits; back at the original cancels ---
+  function stepFromEvent(e){
+    var r=wrap.getBoundingClientRect(), g=geom();
+    var x=e.clientX-r.left-g.winW/2;
+    return Math.max(0, Math.min(STEPS, Math.round(x/g.stepPx)));
+  }
+  win.addEventListener('pointerdown', function(e){
+    e.preventDefault();
+    drag={start:committed, step:committed, moved:false};
+    win.setPointerCapture(e.pointerId);
+    win.classList.add('lifted');
+  });
+  win.addEventListener('pointermove', function(e){
+    if(!drag) return;
+    var s=stepFromEvent(e);
+    if(s!==drag.step){ drag.step=s; drag.moved=true; }
+    draw(s,true);
+  });
+  function finish(cancelled){
+    if(!drag) return;
+    var d=drag; drag=null;
+    win.classList.remove('lifted');
+    if(cancelled || !d.moved){ draw(committed,false); return; }
+    if(d.step===d.start){ draw(committed,false); return; }  // returned to where it started: nothing changes
+    if(d.step===ORIGINAL && committed!==ORIGINAL){ commit(ORIGINAL); return; }
+    commit(d.step);
+  }
+  win.addEventListener('pointerup', function(){ finish(false); });
+  win.addEventListener('pointercancel', function(){ finish(true); });
+
+  // Keyboard: arrows preview, Enter commits, Escape cancels to the committed slot
+  win.addEventListener('keydown', function(e){
+    var base=(kbPreview!==null?kbPreview:committed), p=null;
+    if(e.key==='ArrowLeft') p=Math.max(0,base-1);
+    else if(e.key==='ArrowRight') p=Math.min(STEPS,base+1);
+    else if(e.key==='Enter' && kbPreview!==null){ e.preventDefault(); var s=kbPreview; kbPreview=null; if(s!==committed) commit(s); else draw(committed,false); return; }
+    else if(e.key==='Escape'){ kbPreview=null; draw(committed,false); return; }
+    else return;
+    e.preventDefault(); kbPreview=p; draw(p,true);
+  });
+  win.addEventListener('blur', function(){ if(kbPreview!==null){ kbPreview=null; draw(committed,false); } });
+
+  document.getElementById('toastBtn').addEventListener('click', function(){
+    if(previous!==null){ var p=previous; previous=null; animateTo(p); }
+    toast.classList.remove('on');
+  });
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    previous=null; kbPreview=null; toast.classList.remove('on');
+    committed=ORIGINAL; draw(committed,false);
+  });
+  window.addEventListener('resize', function(){ draw(kbPreview!==null?kbPreview:committed, kbPreview!==null); });
+
+  buildStatic();
+  draw(committed,false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YouTube — Adjust playback speed</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--red:#ff0033;--bg:#0f0f0f;--surface:#272727;--text:#fff;--muted:#aaa}
+body{background:#1a1a1a;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:Roboto,Arial,system-ui,sans-serif;padding:20px}
+.phone{width:390px;max-width:94vw;background:var(--bg);color:var(--text);border-radius:28px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6);border:1px solid #333}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px}
+.logo{font-weight:700;letter-spacing:-.5px;font-size:19px}.logo span{background:var(--red);color:#fff;padding:2px 6px;border-radius:5px;font-size:13px;margin-right:4px}
+.topicons{color:#ddd;font-size:18px;letter-spacing:14px}
+.player{position:relative;height:220px;background:linear-gradient(160deg,#2b4a3e,#16261f 55%,#0d1a14);overflow:hidden;cursor:grab;touch-action:none;user-select:none}
+.player:active{cursor:grabbing}
+.player:focus{outline:2px solid #3ea6ff;outline-offset:-2px}
+/* fictional video scene */
+.scene{position:absolute;inset:0}
+.pan{position:absolute;left:50%;top:52%;width:170px;height:110px;transform:translate(-50%,-50%);background:radial-gradient(ellipse at 40% 35%,#f5d98b,#c98a2e 55%,#7a4a12);border-radius:50%;border:6px solid #d9d9d9;box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.steam{position:absolute;left:50%;top:18%;width:8px;height:34px;background:rgba(255,255,255,.55);border-radius:99px;filter:blur(3px);animation:steam 1.6s ease-in-out infinite}
+.steam.s2{margin-left:22px;animation-delay:.5s}.steam.s3{margin-left:-24px;animation-delay:.9s}
+@keyframes steam{0%{transform:translateY(8px) scaleY(.7);opacity:0}50%{opacity:.9}100%{transform:translateY(-10px) scaleY(1.15);opacity:0}}
+.hand{position:absolute;right:28px;bottom:26px;font-size:13px;background:rgba(0,0,0,.55);padding:5px 8px;border-radius:99px}
+.captions{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);background:rgba(0,0,0,.78);padding:4px 8px;font-size:13px;white-space:nowrap;border-radius:3px}
+.centerPlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-60%);width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.65);display:grid;place-items:center;font-size:22px;transition:opacity .18s,transform .18s}
+.centerPlay.hidden{opacity:0;transform:translate(-50%,-60%) scale(.85);pointer-events:none}
+/* speed overlay */
+.speedArc{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);text-align:center;opacity:0;transition:opacity .15s;pointer-events:none}
+.speedArc.show{opacity:1}
+.speedVal{font-size:42px;font-weight:700;line-height:1;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.speedMeta{font-size:12.5px;color:#e8e8e8;margin-top:6px;background:rgba(0,0,0,.55);display:inline-block;padding:4px 8px;border-radius:99px}
+.track{position:relative;height:44px;margin:10px 28px 0}
+.trackLine{position:absolute;left:0;right:0;top:20px;height:4px;background:rgba(255,255,255,.25);border-radius:99px}
+.trackFill{position:absolute;left:0;top:20px;height:4px;background:rgba(255,255,255,.9);border-radius:99px;width:50%}
+.tick{position:absolute;top:14px;width:2px;height:16px;background:rgba(255,255,255,.35)}
+.tickLabel{position:absolute;top:34px;transform:translateX(-50%);font-size:10px;color:#ccc}
+.thumb{position:absolute;top:22px;width:18px;height:18px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.cancelHint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:11.5px;color:#ffd7d7;opacity:0;transition:opacity .15s;white-space:nowrap}
+.cancelHint.show{opacity:1}
+.controls{padding:2px 12px 0}
+.progress{height:3px;background:#4d4d4d;position:relative;margin:0 -12px}
+.progressFill{height:100%;background:var(--red);width:32%}
+.progressDot{position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:12px;height:12px;background:var(--red);border-radius:50%}
+.times{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding:7px 2px 0}
+.meta{padding:10px 14px 4px}
+.title{font-size:16.5px;line-height:1.35;font-weight:600}
+.sub{font-size:12.5px;color:var(--muted);margin-top:6px}
+.channel{display:flex;align-items:center;gap:10px;padding:12px 14px}
+.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#ff7a18,#af002d);display:grid;place-items:center;font-weight:700}
+.channel b{font-size:14px}.channel small{display:block;color:var(--muted);margin-top:1px}
+.subBtn{margin-left:auto;background:#fff;color:#000;border:0;padding:8px 14px;border-radius:99px;font-weight:600;cursor:pointer}
+.actions{display:flex;gap:8px;padding:4px 14px 16px;overflow:hidden}
+.chip{background:var(--surface);border:0;color:#fff;padding:8px 12px;border-radius:99px;font-size:13px;white-space:nowrap;cursor:pointer}
+.chip.active{background:#fff;color:#000;font-weight:600}
+.hintBar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#1f1f1f;border-top:1px solid #333}
+.hintBar p{font-size:12.5px;color:#ccc;line-height:1.4;max-width:260px}
+.reset{background:#fff;border:0;padding:8px 12px;border-radius:99px;font-weight:700;cursor:pointer}
+.toast{margin:10px 14px 0;background:#f1f1f1;color:#111;border-radius:10px;padding:9px 11px;font-size:13px;display:none;justify-content:space-between;align-items:center}
+.toast.show{display:flex}.toast button{border:0;background:none;font-weight:700;color:#065fd4;cursor:pointer}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="topbar"><div class="logo"><span>▶</span>YouTube</div><div class="topicons">⌕ ○</div></div>
+
+  <div class="player" id="player" tabindex="0" aria-label="Video player. Drag sideways to change playback speed, drag down to cancel. Arrow keys also change speed.">
+    <div class="scene"><div class="steam"></div><div class="steam s2"></div><div class="steam s3"></div><div class="pan"></div><div class="hand">🍳 Searing, minute 4</div></div>
+    <div class="captions" id="caption">“…once it’s golden, flip it once.”</div>
+    <div class="centerPlay" id="centerPlay">▶</div>
+
+    <div class="speedArc" id="speedArc">
+      <div class="speedVal" id="speedVal">1.00×</div>
+      <div class="speedMeta" id="speedMeta">Finishes in 8:24 · drag down to cancel</div>
+      <div class="track">
+        <div class="trackLine"></div><div class="trackFill" id="trackFill"></div>
+        <div class="tick" style="left:0%"></div><div class="tick" style="left:50%"></div><div class="tick" style="left:100%"></div>
+        <div class="tickLabel" style="left:0%">0.25×</div><div class="tickLabel" style="left:50%">1×</div><div class="tickLabel" style="left:100%">2×</div>
+        <div class="thumb" id="thumb" style="left:50%"></div>
+      </div>
+    </div>
+    <div class="cancelHint" id="cancelHint">Release to cancel — back to <span id="cancelSpeed">1.00×</span></div>
+  </div>
+
+  <div class="controls">
+    <div class="progress"><div class="progressFill" id="progFill"><div class="progressDot"></div></div></div>
+    <div class="times"><span id="elapsed">4:07</span><span id="remaining">8:24 left at <b id="remainSpeed" style="color:#ddd">1.00×</b></span></div>
+  </div>
+
+  <div class="toast" id="toast"><span id="toastText">Speed set to 1.25×</span><button id="undoBtn">Undo</button></div>
+
+  <div class="meta"><div class="title">The 12-minute pan sauce I make every Sunday</div><div class="sub">182K views · 3 days ago · #cooking</div></div>
+  <div class="channel"><div class="avatar">M</div><div><b>Mara Cooks</b><small>412K subscribers</small></div><button class="subBtn">Subscribe</button></div>
+  <div class="actions">
+    <button class="chip" id="likeBtn">👍 9.1K</button>
+    <button class="chip" id="speedChip">Speed · 1×</button>
+    <button class="chip">Share</button><button class="chip">Save</button>
+  </div>
+
+  <div class="hintBar"><p>Drag sideways on the video to scrub speed. Hear it change as you drag — release to keep it.</p><button class="reset" id="resetBtn">↺ Reset</button></div>
+</div>
+
+<script>
+const player=document.getElementById('player'), arc=document.getElementById('speedArc'), val=document.getElementById('speedVal'), meta=document.getElementById('speedMeta'), fill=document.getElementById('trackFill'), thumb=document.getElementById('thumb'), cancelHint=document.getElementById('cancelHint'), cancelSpeed=document.getElementById('cancelSpeed'), center=document.getElementById('centerPlay'), prog=document.getElementById('progFill'), elapsedEl=document.getElementById('elapsed'), remainEl=document.getElementById('remaining'), remainSpeed=document.getElementById('remainSpeed'), chip=document.getElementById('speedChip'), toast=document.getElementById('toast'), toastText=document.getElementById('toastText'), caption=document.getElementById('caption');
+const TOTAL=754, START_ELAPSED=247; // 12:34 total, at 4:07
+let committed=1, preview=1, elapsed=START_ELAPSED, playing=true, dragging=false, startX=0, startY=0, startSpeed=1, cancelled=false, lastCommittedBeforeDrag=1, raf=null, lastT=null;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function speedFromX(dx){ // -160..160 px maps log-ish around 1x
+  const t=Math.max(-1,Math.min(1,dx/170));
+  // left: 0.25..1, right: 1..2
+  let s=t<0? 1 + t*0.75 : 1 + t*1.0;
+  // snap lightly to common steps when close
+  [0.25,0.5,0.75,1,1.25,1.5,1.75,2].forEach(v=>{if(Math.abs(s-v)<0.04)s=v});
+  return Math.round(s*100)/100;
+}
+function pctForSpeed(s){ return s<=1 ? ((s-0.25)/0.75)*50 : 50+((s-1)/1)*50; }
+function render(){
+  const s=dragging?preview:committed;
+  val.textContent=s.toFixed(2)+'×';
+  const left=(TOTAL-elapsed)/s;
+  meta.textContent='Finishes in '+fmt(left)+' · '+(cancelled?'release to cancel':'drag down to cancel');
+  fill.style.width=pctForSpeed(s)+'%'; thumb.style.left=pctForSpeed(s)+'%';
+  prog.style.width=(elapsed/TOTAL*100)+'%';
+  elapsedEl.textContent=fmt(elapsed);
+  remainEl.innerHTML=fmt((TOTAL-elapsed)/s)+' left at <b style="color:#ddd">'+s.toFixed(2)+'×</b>';
+  chip.textContent='Speed · '+(committed===1?'1×':committed.toFixed(2).replace(/0$/,'')+'×');
+  document.querySelectorAll('.steam').forEach(el=>el.style.animationDuration=(1.6/s)+'s');
+  caption.style.opacity = s<0.6 ? .65 : 1;
+}
+function tick(t){
+  if(lastT==null)lastT=t; const dt=(t-lastT)/1000; lastT=t;
+  if(playing&&!dragging){ elapsed+=dt*committed; if(elapsed>=TOTAL)elapsed=START_ELAPSED; }
+  if(playing&&dragging&&!cancelled){ elapsed+=dt*preview; if(elapsed>=TOTAL)elapsed=TOTAL-1; }
+  render(); raf=requestAnimationFrame(tick);
+}
+player.addEventListener('pointerdown',e=>{
+  dragging=true; cancelled=false; startX=e.clientX; startY=e.clientY; startSpeed=committed; lastCommittedBeforeDrag=committed; preview=committed;
+  player.setPointerCapture(e.pointerId); arc.classList.add('show'); center.classList.add('hidden'); cancelSpeed.textContent=committed.toFixed(2)+'×';
+});
+player.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  const dx=e.clientX-startX, dy=e.clientY-startY;
+  cancelled = dy>58;
+  preview = cancelled ? startSpeed : speedFromX(dx);
+  cancelHint.classList.toggle('show',cancelled);
+  arc.style.opacity = cancelled? .45 : 1;
+  render();
+});
+function endDrag(commit){
+  if(!dragging)return; dragging=false; arc.classList.remove('show'); cancelHint.classList.remove('show'); arc.style.opacity=1;
+  if(commit&&!cancelled&&preview!==startSpeed){
+    committed=preview;
+    toastText.textContent='Speed set to '+committed.toFixed(2)+'×'; toast.classList.add('show');
+    setTimeout(()=>toast.classList.remove('show'),3200);
+  } else { committed=startSpeed; }
+  preview=committed; render();
+}
+player.addEventListener('pointerup',()=>endDrag(true));
+player.addEventListener('pointercancel',()=>endDrag(false));
+player.addEventListener('click',e=>{ /* click without drag toggles play if it wasn't a scrub */ });
+center.addEventListener('click',()=>{playing=!playing; center.textContent=playing?'▶':'❚❚'; center.classList.toggle('hidden',playing);});
+player.addEventListener('dblclick',()=>{playing=!playing; center.textContent=playing?'▶':'❚❚'; center.classList.toggle('hidden',playing);});
+player.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ e.preventDefault(); const steps=[0.25,0.5,0.75,1,1.25,1.5,1.75,2]; let i=steps.indexOf(committed); if(i<0)i=3; i=Math.max(0,Math.min(steps.length-1,i+(e.key==='ArrowRight'?1:-1))); lastCommittedBeforeDrag=committed; committed=steps[i]; preview=committed; toastText.textContent='Speed set to '+committed.toFixed(2)+'×'; toast.classList.add('show'); setTimeout(()=>toast.classList.remove('show'),2500); render(); }
+  if(e.key===' '){e.preventDefault(); playing=!playing; center.classList.toggle('hidden',playing);}
+});
+document.getElementById('undoBtn').onclick=()=>{committed=lastCommittedBeforeDrag||1; preview=committed; toast.classList.remove('show'); render();};
+document.getElementById('resetBtn').onclick=()=>{committed=1; preview=1; elapsed=START_ELAPSED; playing=true; center.classList.add('hidden'); toast.classList.remove('show'); render();};
+document.getElementById('likeBtn').onclick=e=>e.currentTarget.classList.toggle('active');
+chip.onclick=()=>{ player.focus(); arc.classList.add('show'); setTimeout(()=>{if(!dragging)arc.classList.remove('show')},1400); render(); };
+center.classList.add('hidden'); render(); raf=requestAnimationFrame(tick);
+</script>
+</body>
+</html>

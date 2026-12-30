@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gmail — Snooze by circling</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#e8eaed;font-family:Roboto,Arial,"Helvetica Neue",sans-serif;color:#202124}
+.wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:22px 12px 28px;gap:12px}
+.phone{width:390px;max-width:96vw;height:760px;background:#fff;border-radius:44px;box-shadow:0 18px 50px rgba(0,0,0,.22),0 0 0 10px #111;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.notch{height:26px;display:flex;justify-content:center;flex:none}.notch i{width:110px;height:20px;background:#111;border-radius:0 0 14px 14px;display:block}
+.search{margin:6px 16px 10px;background:#edf2fc;border-radius:999px;height:52px;display:flex;align-items:center;gap:14px;padding:0 18px;color:#444746;font-size:16px;flex:none}
+.search .bars{font-size:19px;color:#5f6368}.search .me{margin-left:auto;width:32px;height:32px;border-radius:50%;background:#7b1fa2;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500}
+.tabs{display:flex;gap:8px;padding:0 16px 10px;flex:none}
+.tabs span{font-size:13px;font-weight:500;padding:6px 12px;border-radius:999px;background:#f0f4f9;color:#444746}
+.tabs span.on{background:#c2e7ff;color:#001d35}
+.hint{margin:0 16px 10px;background:#fef7e0;color:#5f4708;font-size:13px;line-height:1.4;padding:9px 12px;border-radius:12px;flex:none}
+.list{flex:1;overflow:hidden;position:relative}
+.row{display:flex;gap:12px;padding:13px 16px;align-items:flex-start;border-bottom:1px solid #f0f0f0;background:#fff}
+.row .av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:17px;font-weight:500}
+.row .body{flex:1;min-width:0}.row .from{font-size:15px;font-weight:700;display:flex;justify-content:space-between}.row .from time{font-size:12px;font-weight:400;color:#5f6368}
+.row .subj{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .snip{font-size:13px;color:#5f6368;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .star{color:#c4c7c5;font-size:17px;margin-top:22px}
+#target{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;position:relative;z-index:3}
+#target:focus{outline:3px solid #0b57d0;outline-offset:-3px}
+#target.lift{background:#e8f0fe;cursor:grabbing}
+#target.gone{display:none}
+.fab{position:absolute;right:16px;bottom:18px;background:#c2e7ff;color:#001d35;border-radius:16px;padding:14px 18px;font-size:15px;font-weight:500;box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:2}
+/* Dial */
+#dialWrap{position:absolute;left:0;right:0;bottom:0;top:0;background:rgba(255,255,255,.97);z-index:6;display:none;flex-direction:column;align-items:center;padding-top:118px}
+#dialWrap.open{display:flex}
+#when{font-size:26px;font-weight:500;letter-spacing:-.01em}
+#ctx{font-size:14px;margin-top:5px;color:#5f6368;padding:5px 12px;border-radius:999px;background:#f0f4f9}
+#ctx.busy{background:#fce8e6;color:#a50e0e}
+#dial{position:relative;width:264px;height:264px;margin-top:22px;flex:none}
+#ring{position:absolute;inset:0;border-radius:50%;border:2px solid #dadce0;background:#f8f9fa}
+.tick{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#5f6368;font-weight:500}
+#hand{position:absolute;left:50%;top:50%;width:3px;height:104px;background:#0b57d0;border-radius:2px;transform-origin:50% 0;pointer-events:none}
+#knob{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:#0b57d0;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none}
+#cancelZone{position:absolute;left:50%;top:50%;width:88px;height:88px;margin:-44px 0 0 -44px;border-radius:50%;background:#fff;border:1.5px dashed #9aa0a6;color:#5f6368;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;line-height:1.25;text-align:center;padding:6px}
+#cancelZone.hot{background:#fce8e6;border-color:#d93025;color:#a50e0e}
+#chips{display:none;flex-wrap:wrap;gap:8px;justify-content:center;padding:18px 22px 0}
+#chips.show{display:flex}
+#chips button{border:1px solid #dadce0;background:#fff;border-radius:999px;padding:8px 13px;font-size:13px;cursor:pointer}
+#chips button.sel{background:#0b57d0;color:#fff;border-color:#0b57d0}
+#tapActions{display:none;gap:10px;margin-top:16px}
+#tapActions.show{display:flex}
+#tapActions button{border:0;border-radius:999px;padding:11px 20px;font-size:14px;font-weight:500;cursor:pointer}
+#confirmBtn{background:#0b57d0;color:#fff}#cancelBtn{background:#f0f4f9;color:#202124}
+.toast{position:absolute;left:16px;right:16px;bottom:18px;background:#202124;color:#fff;border-radius:10px;padding:13px 16px;display:none;justify-content:space-between;align-items:center;font-size:14px;z-index:9;box-shadow:0 10px 24px rgba(0,0,0,.3)}
+.toast button{background:none;border:0;color:#a8c7fa;font-weight:700;font-size:14px;cursor:pointer;text-transform:uppercase}
+.controls{display:flex;gap:10px}.controls button{border:1px solid #bdc1c6;background:#fff;border-radius:999px;padding:9px 16px;font-size:14px;cursor:pointer}
+.note{font-size:13px;color:#555;max-width:390px;text-align:center;line-height:1.45;margin:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><div class="wrap">
+<div class="phone" id="phone">
+<div class="notch"><i></i></div>
+<div class="search"><span class="bars">☰</span><span>Search in mail</span><span class="me">M</span></div>
+<div class="tabs"><span class="on">Primary</span><span>Promotions · 3 new</span><span>Social</span></div>
+<p class="hint">Hold <b>Q4 budget — final sheet</b>, then circle around the dial to pick when it comes back. Release in the centre to cancel.</p>
+<div class="list" id="list">
+  <div class="row" id="target" tabindex="0" role="button" aria-label="Lena Park, Q4 budget final sheet. Hold and circle to snooze, or press Enter to pick a time.">
+    <div class="av" style="background:#009688">L</div>
+    <div class="body"><div class="from">Lena Park <time>4:12 PM</time></div><div class="subj">Q4 budget — final sheet</div><div class="snip">Updated the January totals and attached the sheet. Can you check the travel line before tomorrow?</div></div>
+    <div class="star">☆</div>
+  </div>
+  <div class="row"><div class="av" style="background:#e8710a">D</div><div class="body"><div class="from">Delta <time>2:48 PM</time></div><div class="subj">Your Austin trip: check in now</div><div class="snip">Flight 2147 · Gate opens 45 minutes before departure…</div></div><div class="star">☆</div></div>
+  <div class="row"><div class="av" style="background:#9334e6">F</div><div class="body"><div class="from">Figma <time>1:05 PM</time></div><div class="subj">Sam Ortiz mentioned you in Prototype review</div><div class="snip">“The second screen still feels heavy — can we…”</div></div><div class="star">☆</div></div>
+  <div class="row"><div class="av" style="background:#b3261e">N</div><div class="body"><div class="from">City of Austin <time>11:20 AM</time></div><div class="subj">Utility statement ready</div><div class="snip">Your December statement is ready to view…</div></div><div class="star">☆</div></div>
+  <div class="row"><div class="av" style="background:#188038">S</div><div class="body"><div class="from">St. David's <time>9:02 AM</time></div><div class="subj">Appointment reminder — Thursday</div><div class="snip">Please arrive 15 minutes early and bring…</div></div><div class="star">☆</div></div>
+  <div class="fab">✎ &nbsp;Compose</div>
+
+  <div id="dialWrap" aria-live="polite">
+    <div id="when">Tomorrow · 8:00 AM</div>
+    <div id="ctx">Free · before Standup, 9:30 AM</div>
+    <div id="dial"><div id="ring"></div><div id="hand"></div><div id="knob"></div><div id="cancelZone">✕<br>release<br>to cancel</div></div>
+    <div id="chips"></div>
+    <div id="tapActions"><button id="cancelBtn">Cancel</button><button id="confirmBtn">Snooze</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"><span id="toastText"></span><button id="undo">Undo</button></div>
+</div>
+<div class="controls"><button id="reset">↺ Reset / replay</button></div>
+<p class="note">Drag in a circle on the dial — the hand follows your finger and the calendar note updates as you go. Nothing is snoozed until you release outside the centre. With reduced motion, hold opens tap-to-pick times instead.</p>
+</div>
+<script>
+const target=document.getElementById('target'),wrap=document.getElementById('dialWrap'),dial=document.getElementById('dial'),
+whenEl=document.getElementById('when'),ctxEl=document.getElementById('ctx'),hand=document.getElementById('hand'),
+knob=document.getElementById('knob'),cancelZone=document.getElementById('cancelZone'),chips=document.getElementById('chips'),
+tapActions=document.getElementById('tapActions'),toast=document.getElementById('toast'),toastText=document.getElementById('toastText');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let hour=8, dragging=false, moved=false, downAt=0, tapMode=false, toastTimer=null;
+// ticks: 6 AM .. 10 PM around a 270° arc, bearing 225° -> 135° clockwise through north
+const R=132;
+for(let h=6;h<=22;h+=2){let p=(h-6)/16,b=(225+p*270)*Math.PI/180;let t=document.createElement('div');t.className='tick';t.style.left=(R+Math.sin(b)*108)+'px';t.style.top=(R-Math.cos(b)*108)+'px';t.textContent=(h%12||12)+(h>=12?'p':'a');dial.insertBefore(t,hand)}
+[7,8,9,12,17,19,21].forEach(h=>{let b=document.createElement('button');b.textContent=labelFor(h);b.dataset.h=h;b.onclick=()=>{setHour(h);markChips()};chips.appendChild(b)});
+function fmt(h){let hh=Math.floor(h),mm=Math.round((h-hh)*60);let ap=hh>=12?'PM':'AM';return (hh%12||12)+':'+String(mm).padStart(2,'0')+' '+ap}
+function dayFor(h){return h>=19?'Today':'Tomorrow'}
+function labelFor(h){return dayFor(h)+' '+fmt(h)}
+function contextFor(h){
+ if(h>=9.5&&h<10.5)return['During Standup, 9:30–10:30 AM',true];
+ if(h>=12.5&&h<13.5)return['During Lunch with Sam, 12:30 PM',true];
+ if(h<9.5)return['Free · before Standup, 9:30 AM',false];
+ if(h<12.5)return['Free · next event is Lunch, 12:30 PM',false];
+ if(h<17)return['Free · Focus block ends 5:00 PM',false];
+ if(h>=19)return['Free · nothing on tonight',false];
+ return['Free · after Focus block, 5:00 PM',false];
+}
+function markChips(){chips.querySelectorAll('button').forEach(b=>b.classList.toggle('sel',+b.dataset.h===hour))}
+function setHour(h){
+ hour=Math.max(6,Math.min(22,h));
+ let p=(hour-6)/16,bearing=225+p*270,rad=bearing*Math.PI/180;
+ hand.style.transform='rotate('+(bearing-180)+'deg)';
+ knob.style.left=(R+Math.sin(rad)*104)+'px';knob.style.top=(R-Math.cos(rad)*104)+'px';
+ whenEl.textContent=labelFor(hour)+', Dec '+(dayFor(hour)==='Today'?'29':'30');
+ let c=contextFor(hour);ctxEl.textContent=c[0];ctxEl.classList.toggle('busy',c[1]);
+}
+function openDial(tap){wrap.classList.add('open');tapMode=!!tap;chips.classList.toggle('show',tapMode);tapActions.classList.toggle('show',tapMode);setHour(hour);markChips()}
+function closeDial(){wrap.classList.remove('open');tapMode=false;cancelZone.classList.remove('hot')}
+function dialCenter(){let r=dial.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}}
+function pointerHour(e){
+ let c=dialCenter(),dx=e.clientX-c.x,dy=e.clientY-c.y,dist=Math.hypot(dx,dy);
+ let bearing=(Math.atan2(dx,-dy)*180/Math.PI+360)%360,p;
+ if(bearing>=225)p=(bearing-225)/270;else if(bearing<=135)p=(bearing+135)/270;else p=bearing<180?1:0;
+ return{h:Math.round((6+p*16)*2)/2,dist,inCancel:dist<46};
+}
+target.addEventListener('pointerdown',e=>{
+ if(target.classList.contains('gone'))return;
+ dragging=true;moved=false;downAt=Date.now();target.setPointerCapture(e.pointerId);target.classList.add('lift');
+ openDial(reduced);e.preventDefault();
+});
+target.addEventListener('pointermove',e=>{
+ if(!dragging||tapMode)return;
+ let ph=pointerHour(e);
+ if(Math.abs(ph.h-hour)>=0.5)moved=true;
+ setHour(ph.h);cancelZone.classList.toggle('hot',ph.inCancel);
+});
+function endPointer(e){
+ if(!dragging)return;dragging=false;target.classList.remove('lift');
+ if(tapMode)return; // tap mode stays open for chip / button choice
+ let ph;
+ try{ph=pointerHour(e)}catch(_){ph={inCancel:true}}
+ if(!moved&&Date.now()-downAt<350){openDial(true);return} // a tap opens the picker instead of committing
+ if(ph.inCancel){closeDial();return} // released in the centre: cancel, nothing committed
+ commit();
+}
+target.addEventListener('pointerup',endPointer);
+target.addEventListener('pointercancel',()=>{dragging=false;target.classList.remove('lift');if(!tapMode)closeDial()});
+target.addEventListener('keydown',e=>{
+ if((e.key==='Enter'||e.key===' ')&&!wrap.classList.contains('open')){openDial(true);e.preventDefault()}
+ if(e.key==='Escape'&&wrap.classList.contains('open')){closeDial();e.preventDefault()}
+});
+document.getElementById('confirmBtn').onclick=()=>commit();
+document.getElementById('cancelBtn').onclick=()=>closeDial();
+function commit(){
+ closeDial();
+ target.classList.add('gone');
+ toastText.textContent='Snoozed until '+labelFor(hour);
+ toast.style.display='flex';clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.style.display='none',6000);
+}
+document.getElementById('undo').onclick=()=>{target.classList.remove('gone');toast.style.display='none';toastText.textContent='';};
+document.getElementById('reset').onclick=()=>{hour=8;setHour(8);target.classList.remove('gone');toast.style.display='none';closeDial();};
+setHour(8);
+</script></div></body></html>

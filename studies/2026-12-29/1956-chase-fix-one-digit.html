@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chase — Fix one digit</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#e9edf2;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;color:#111}
+.wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:22px 12px 28px;gap:12px}
+.phone{width:390px;max-width:96vw;height:760px;background:#fff;border-radius:44px;box-shadow:0 18px 50px rgba(0,0,0,.22),0 0 0 10px #111;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.notch{height:26px;display:flex;justify-content:center;flex:none;background:#0b4ea2}.notch i{width:110px;height:20px;background:#111;border-radius:0 0 14px 14px;display:block}
+.hdr{background:linear-gradient(180deg,#0b5fc0,#0b4ea2);color:#fff;padding:8px 18px 16px;flex:none}
+.hdr .brand{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:600;letter-spacing:.02em}
+.oct{width:20px;height:20px;background:#fff;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);display:inline-block}
+.hdr h1{font-size:22px;font-weight:600;margin:14px 0 2px}
+.hdr p{margin:0;font-size:13.5px;color:#cfe2f6}
+.acct{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #e6e9ee;flex:none}
+.acct .nm{font-size:15px;font-weight:600}.acct .sub{font-size:12.5px;color:#5b6470;margin-top:2px}
+.acct .bal{font-size:15px;font-weight:600;text-align:right}.acct .chev{color:#9aa3ae;font-size:18px;margin-left:8px}
+.amount{padding:18px 18px 6px;text-align:center;flex:none}
+.amount .lbl{font-size:13px;color:#5b6470}
+#amt{display:flex;justify-content:center;align-items:flex-start;margin-top:6px;font-variant-numeric:tabular-nums}
+#amt .sym{font-size:30px;font-weight:600;margin-top:7px;color:#111}
+.digit{position:relative;width:37px;height:56px;font-size:46px;font-weight:600;line-height:56px;text-align:center;border-radius:10px;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;background:transparent;transition:background .15s,transform .15s}
+.digit.sel{background:#e8f1fb;box-shadow:inset 0 0 0 1.5px #0b5fc0}
+.digit.drag{transform:translateY(-4px) scale(1.06);background:#dbeafe;box-shadow:0 8px 18px rgba(11,95,192,.25);z-index:2}
+.digit:focus{outline:2.5px solid #0b5fc0;outline-offset:1px}
+.comma{font-size:46px;font-weight:600;line-height:56px;width:14px;text-align:center}
+.cents{font-size:26px;font-weight:600;margin-top:16px;color:#111}
+.ghost{position:absolute;left:0;right:0;font-size:22px;font-weight:500;color:#8fb8e8;line-height:26px;opacity:0;pointer-events:none}
+.ghost.up{top:-24px}.ghost.dn{bottom:-24px}
+.digit.drag .ghost{opacity:1}
+#after{font-size:13.5px;margin-top:10px;color:#3f6b4f;min-height:19px}
+#after.over{color:#b3261e;font-weight:600}
+#status{font-size:13px;color:#5b6470;margin-top:3px;min-height:18px}
+#status.cancel{color:#b3261e}
+.steppers{display:none;justify-content:center;gap:10px;margin-top:4px}
+.steppers.show{display:flex}
+.steppers button{width:44px;height:32px;border-radius:999px;border:1px solid #c9d4e2;background:#fff;font-size:15px;cursor:pointer;color:#0b5fc0}
+.memo{margin:10px 18px 0;border:1px solid #dfe4ea;border-radius:10px;padding:11px 12px;font-size:14px;color:#5b6470;flex:none}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:12px 46px 4px;flex:none}
+.pad button{border:0;background:none;font-size:25px;font-weight:500;padding:9px 0;cursor:pointer;border-radius:10px;color:#111;font-family:inherit}
+.pad button:active{background:#eef3f9}
+.pad button.fn{font-size:17px;color:#0b5fc0}
+.cta{padding:10px 18px 18px;flex:none}
+#send{width:100%;border:0;border-radius:999px;background:#0b5fc0;color:#fff;font-size:16px;font-weight:600;padding:15px 0;cursor:pointer}
+#send:disabled{background:#c3ccd6;cursor:default}
+.toast{position:absolute;left:16px;right:16px;bottom:18px;background:#17222e;color:#fff;border-radius:10px;padding:13px 16px;display:none;justify-content:space-between;align-items:center;font-size:14px;z-index:9;box-shadow:0 10px 24px rgba(0,0,0,.3)}
+.toast button{background:none;border:0;color:#8ec2ff;font-weight:700;font-size:14px;cursor:pointer;text-transform:uppercase}
+.done{position:absolute;inset:0;background:#fff;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center}
+.done.show{display:flex}
+.done .tick{width:66px;height:66px;border-radius:50%;background:#e6f4ea;color:#137333;font-size:32px;display:flex;align-items:center;justify-content:center}
+.done h2{font-size:21px;margin:16px 0 4px}.done p{color:#5b6470;font-size:14.5px;margin:0;line-height:1.5}
+.controls{display:flex;gap:10px}.controls button{border:1px solid #b9c2cc;background:#fff;border-radius:999px;padding:9px 16px;font-size:14px;cursor:pointer}
+.note{font-size:13px;color:#555;max-width:390px;text-align:center;line-height:1.45;margin:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.digit.drag{transform:none}}
+</style></head>
+<body><div class="wrap">
+<div class="phone">
+<div class="notch"><i></i></div>
+<div class="hdr"><div class="brand"><span class="oct"></span>chase</div><h1>Transfer money</h1><p>Move money between your accounts</p></div>
+
+<div class="acct"><div><div class="nm">From · Savings</div><div class="sub">Account ••7714</div></div><div style="display:flex;align-items:center"><span class="bal">$8,420.16</span><span class="chev">›</span></div></div>
+<div class="acct"><div><div class="nm">To · Checking</div><div class="sub">Account ••4821</div></div><div style="display:flex;align-items:center"><span class="bal">$2,314.08</span><span class="chev">›</span></div></div>
+
+<div class="amount">
+  <div class="lbl">Drag a digit up or down to change just that digit</div>
+  <div id="amt" role="group" aria-label="Transfer amount. Use the arrow keys on a focused digit, or drag a digit up and down.">
+    <span class="sym">$</span><span id="digits"></span><span class="cents">.00</span>
+  </div>
+  <div class="steppers" id="steppers"><button id="stepDown" aria-label="Decrease selected digit">−</button><button id="stepUp" aria-label="Increase selected digit">+</button></div>
+  <div id="after" aria-live="polite"></div>
+  <div id="status" aria-live="polite"></div>
+</div>
+
+<div class="memo">Memo (optional)</div>
+
+<div class="pad" id="pad"></div>
+
+<div class="cta"><button id="send">Transfer</button></div>
+
+<div class="done" id="done"><div class="tick">✓</div><h2>Transfer scheduled</h2><p id="doneText"></p></div>
+<div class="toast" id="toast"><span id="toastText"></span><button id="undo">Undo</button></div>
+</div>
+<div class="controls"><button id="reset">↺ Reset / replay</button></div>
+<p class="note">The amount starts at $1,250 — say the 5 should have been a 6. Press that digit and drag up: only the hundreds digit moves, the balance left in Savings updates as you go, and dragging back to 5 before you let go cancels the change.</p>
+</div>
+<script>
+const SAVINGS=8420.16, ORIGINAL=[1,2,5,0];
+let digits=[...ORIGINAL], sel=2, drag=null, beforeCommit=null, toastTimer=null;
+const digitsEl=document.getElementById('digits'), afterEl=document.getElementById('after'), statusEl=document.getElementById('status'),
+sendBtn=document.getElementById('send'), toast=document.getElementById('toast'), toastText=document.getElementById('toastText'),
+steppers=document.getElementById('steppers');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const money=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const amount=()=>digits.reduce((a,d)=>a*10+d,0);
+
+function build(){
+  digitsEl.innerHTML='';
+  digits.forEach((d,i)=>{
+    if(i===1){let c=document.createElement('span');c.className='comma';c.textContent=',';digitsEl.appendChild(c)}
+    let s=document.createElement('span');
+    s.className='digit'+(i===sel?' sel':''); s.textContent=d; s.tabIndex=0; s.dataset.i=i;
+    s.setAttribute('role','spinbutton'); s.setAttribute('aria-label','Digit '+(i+1)+' of amount, currently '+d);
+    s.innerHTML='<span class="ghost up"></span>'+d+'<span class="ghost dn"></span>';
+    s.firstChild.textContent = d<9 ? d+1 : '';
+    s.lastChild.textContent = d>0 ? d-1 : '';
+    attach(s,i);
+    digitsEl.appendChild(s);
+  });
+  render();
+}
+function render(){
+  let a=amount(), left=SAVINGS-a;
+  digitsEl.querySelectorAll('.digit').forEach((el,i)=>{
+    el.childNodes[1].textContent=digits[i];
+    el.classList.toggle('sel', i===sel && !drag);
+    el.setAttribute('aria-label','Digit '+(i+1)+' of amount, currently '+digits[i]);
+  });
+  if(left<0){ afterEl.textContent='That is '+money(-left)+' more than Savings holds'; afterEl.classList.add('over'); sendBtn.disabled=true; }
+  else { afterEl.textContent=money(left)+' left in Savings after this transfer'; afterEl.classList.remove('over'); sendBtn.disabled=(a===0); }
+  steppers.classList.toggle('show', reduced);
+}
+function setStatus(t, cancel){ statusEl.textContent=t||''; statusEl.classList.toggle('cancel', !!cancel); }
+function showToast(text, prev){
+  beforeCommit=prev;
+  toastText.textContent=text; toast.style.display='flex';
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>toast.style.display='none',6000);
+}
+function commit(i, from, to){
+  if(from===to){ setStatus('Back at '+from+' — released, nothing changed', true); return; }
+  let prev=[...digits]; prev[i]=from;
+  setStatus('');
+  showToast('Amount is now '+money(amount()), prev);
+}
+function attach(el,i){
+  el.addEventListener('pointerdown',e=>{
+    sel=i; drag={i, startY:e.clientY, start:digits[i], moved:false};
+    el.setPointerCapture(e.pointerId); el.classList.add('drag'); render(); e.preventDefault();
+  });
+  el.addEventListener('pointermove',e=>{
+    if(!drag||drag.i!==i) return;
+    let steps=Math.round((drag.startY-e.clientY)/22);
+    let v=Math.max(0,Math.min(9, drag.start+steps));
+    if(v!==digits[i]) drag.moved=true;
+    digits[i]=v;
+    el.querySelector('.ghost.up').textContent = v<9 ? v+1 : '';
+    el.querySelector('.ghost.dn').textContent = v>0 ? v-1 : '';
+    if(v===drag.start) setStatus('Back at '+drag.start+' — release to cancel', true); else setStatus('');
+    render();
+  });
+  const end=cancelled=>{
+    if(!drag||drag.i!==i) return;
+    let {start}=drag, v=digits[i]; drag=null; el.classList.remove('drag');
+    if(cancelled){ digits[i]=start; setStatus('Cancelled — amount unchanged', true); render(); return; }
+    commit(i, start, v); render();
+  };
+  el.addEventListener('pointerup',()=>end(false));
+  el.addEventListener('pointercancel',()=>end(true));
+  el.addEventListener('keydown',e=>{
+    sel=i;
+    if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+      let from=digits[i], v=Math.max(0,Math.min(9, from+(e.key==='ArrowUp'?1:-1)));
+      if(v!==from){ digits[i]=v; commit(i,from,v); } render(); e.preventDefault();
+    }
+    if(e.key>='0'&&e.key<='9'){ let from=digits[i]; digits[i]=+e.key; commit(i,from,digits[i]); sel=Math.min(3,i+1); render(); e.preventDefault(); }
+  });
+}
+// keypad: replaces the selected digit and advances, like typing over it
+const pad=document.getElementById('pad');
+['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(k=>{
+  let b=document.createElement('button'); b.textContent=k;
+  if(k==='⌫') b.className='fn';
+  b.onclick=()=>{
+    if(k==='') return;
+    if(k==='⌫'){ let from=digits[sel]; digits[sel]=0; commit(sel,from,0); sel=Math.max(0,sel-1); }
+    else { let from=digits[sel]; digits[sel]=+k; commit(sel,from,digits[sel]); sel=Math.min(3,sel+1); }
+    render();
+  };
+  pad.appendChild(b);
+});
+document.getElementById('stepUp').onclick=()=>{let f=digits[sel];digits[sel]=Math.min(9,f+1);commit(sel,f,digits[sel]);render()};
+document.getElementById('stepDown').onclick=()=>{let f=digits[sel];digits[sel]=Math.max(0,f-1);commit(sel,f,digits[sel]);render()};
+document.getElementById('undo').onclick=()=>{ if(beforeCommit){digits=[...beforeCommit]; beforeCommit=null;} toast.style.display='none'; setStatus('Change undone', true); render(); };
+sendBtn.onclick=()=>{
+  document.getElementById('doneText').textContent=money(amount())+' from Savings ••7714 to Checking ••4821, arriving today.';
+  document.getElementById('done').classList.add('show');
+};
+document.getElementById('reset').onclick=()=>{
+  digits=[...ORIGINAL]; sel=2; drag=null; beforeCommit=null;
+  toast.style.display='none'; setStatus(''); document.getElementById('done').classList.remove('show'); build();
+};
+build();
+</script></div></body></html>

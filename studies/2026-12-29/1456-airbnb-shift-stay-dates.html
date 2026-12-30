@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Airbnb — Shift stay dates</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--rausch:#ff385c;--ink:#222;--mut:#717171;--line:#ddd;--bg:#fff}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#f2f2f2;color:var(--ink);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:22px 12px 30px}
+.phone{width:390px;max-width:100%;height:780px;max-height:calc(100vh - 100px);min-height:640px;background:#fff;border-radius:30px;overflow:hidden;box-shadow:0 12px 36px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.08);display:flex;flex-direction:column;position:relative}
+.top{padding:16px 20px 10px;display:flex;align-items:center;gap:12px}
+.back{width:32px;height:32px;border-radius:50%;border:0;background:#f7f7f7;font-size:18px;cursor:pointer;line-height:1}
+.listing{display:flex;gap:12px;align-items:center;min-width:0}
+.thumb{width:52px;height:52px;border-radius:10px;flex:none;background:linear-gradient(145deg,#c97b4a,#7a4a2b 55%,#3f5a46)}
+.lname{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lsub{font-size:12.5px;color:var(--mut);margin-top:2px}
+.main{flex:1;overflow-y:auto;padding:6px 20px 12px}
+h1{font-size:26px;font-weight:600;letter-spacing:-.4px;margin:8px 0 4px}
+.datesline{font-size:15px;color:var(--ink);min-height:20px;font-variant-numeric:tabular-nums}
+.hint{font-size:13.5px;color:var(--mut);margin:6px 0 14px;min-height:18px}
+.hint b{color:var(--ink);font-weight:600}
+.month{font-size:16px;font-weight:600;margin:10px 0 8px}
+.dow{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;color:var(--mut);padding-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px 0;touch-action:none;user-select:none}
+.cell{height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:pointer;border-radius:0}
+.cell .d{font-size:14.5px;line-height:18px;width:38px;height:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;position:relative;z-index:2;font-variant-numeric:tabular-nums}
+.cell .p{font-size:9.5px;color:var(--mut);line-height:10px;margin-top:1px;font-variant-numeric:tabular-nums}
+.cell.out{opacity:.28;pointer-events:none}
+.cell.inrange{background:#f7f7f7}
+.cell.inrange.first{border-radius:50% 0 0 50%}
+.cell.inrange.last{border-radius:0 50% 50% 0}
+.cell.sel .d{background:var(--ink);color:#fff}
+.cell.sel .d .p{color:#ddd}
+.cell.dragging .d{box-shadow:0 6px 16px rgba(0,0,0,.28);transform:scale(1.06)}
+.cell{transition:background .12s ease}
+.cell .d{transition:transform .12s ease,box-shadow .12s ease,background .12s ease}
+.stepper{display:flex;align-items:center;justify-content:space-between;margin:16px 0 4px;padding:12px 0;border-top:1px solid #eee}
+.stepper span{font-size:14px}
+.stepbtns{display:flex;gap:8px;align-items:center}
+.stepbtns button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px;cursor:pointer;line-height:1}
+.stepbtns button:active{background:#f7f7f7}
+.footer{border-top:1px solid var(--line);padding:14px 20px 18px;display:flex;align-items:center;gap:14px;background:#fff}
+.total{min-width:0}
+.total .t{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.total .s{font-size:12.5px;color:var(--mut);text-decoration:underline;margin-top:2px;white-space:nowrap}
+.clear{margin-left:auto;background:none;border:0;font-size:14px;font-weight:600;text-decoration:underline;cursor:pointer;padding:8px 4px}
+.save{background:linear-gradient(90deg,#e61e4d,#d80566);color:#fff;border:0;border-radius:10px;padding:14px 22px;font-size:16px;font-weight:600;cursor:pointer;min-width:96px}
+.save:active{filter:brightness(.92)}
+.resetrow{display:flex;justify-content:center;margin-top:14px}
+.reset{background:none;border:1px solid #bbb;border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;color:#333;background:#fff}
+.toast{position:absolute;left:50%;bottom:96px;transform:translate(-50%,8px);background:#222;color:#fff;font-size:13px;padding:8px 13px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;white-space:nowrap;z-index:5}
+.toast.show{opacity:.94;transform:translate(-50%,0)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}.cell.dragging .d{transform:none;box-shadow:0 0 0 2px var(--ink)}}
+</style></head>
+<body>
+<div class="phone" id="phone">
+  <div class="top"><button class="back" id="backBtn" aria-label="Back">‹</button>
+    <div class="listing"><div class="thumb"></div><div style="min-width:0"><div class="lname">Hill Country cabin</div><div class="lsub">Wimberley, Texas · 2 guests</div></div></div>
+  </div>
+  <div class="main">
+    <h1>When's your trip?</h1>
+    <div class="datesline" id="datesLine"></div>
+    <div class="hint" id="hint"><b>Drag your dates</b> to shift the whole stay.</div>
+    <div class="month">January 2027</div>
+    <div class="dow"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+    <div class="grid" id="grid" role="grid" aria-label="January 2027 calendar"></div>
+    <div class="stepper"><span>Shift stay</span><div class="stepbtns"><button id="minus" aria-label="Shift one day earlier">−</button><button id="plus" aria-label="Shift one day later">+</button></div></div>
+  </div>
+  <div class="footer"><div class="total"><div class="t" id="totalLine"></div><div class="s" id="detailLine"></div></div>
+    <button class="clear" id="clearBtn">Clear</button><button class="save" id="saveBtn">Save</button></div>
+  <div class="toast" id="toast"></div>
+</div>
+<button class="reset" id="resetBtn">Reset study</button>
+
+<script>
+// Calendar: 42 cells, Sunday-start, Dec 27 2026 .. Feb 6 2027. Index 0 = Dec 27.
+const grid=document.getElementById('grid'),datesLine=document.getElementById('datesLine'),totalLine=document.getElementById('totalLine'),detailLine=document.getElementById('detailLine'),hint=document.getElementById('hint'),toast=document.getElementById('toast');
+const startDate=new Date(2026,11,27); // Dec 27 2026
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
+function priceFor(date){const dow=date.getDay();const base=(dow===5||dow===6)?168:(dow===0?142:118);return base+((date.getDate()*7)%3)*6}
+const cells=[];
+for(let i=0;i<42;i++){
+  const date=addDays(startDate,i);const el=document.createElement('div');el.className='cell';el.dataset.idx=i;
+  if(date.getMonth()!==0)el.classList.add('out');
+  el.innerHTML=`<div class="d"><span>${date.getDate()}</span><span class="p">$${priceFor(date)}</span></div>`;
+  el.setAttribute('role','button');grid.appendChild(el);cells.push({el,date,idx:i});
+}
+const HOME_START=18; // Jan 14 2027 is index: Dec27=0 ... Jan14 = 18
+const NIGHTS=5;
+let startIdx=HOME_START, committedStart=HOME_START, dragging=false, dragStartIdx=null, startX=0,startY=0, previewOffset=0, hasDragged=false;
+const fmt=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const fmtY=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+function clampStart(v){return Math.max(5,Math.min(36-NIGHTS,v))}
+function render(){
+  const s=clampStart(startIdx);startIdx=s;
+  cells.forEach(c=>{
+    c.el.classList.remove('sel','inrange','first','last','dragging');
+    if(c.idx>=s&&c.idx<s+NIGHTS){c.el.classList.add('sel');if(c.idx>s&&c.idx<s+NIGHTS)c.el.classList.add('inrange');if(c.idx===s)c.el.classList.add('first');if(c.idx===s+NIGHTS-1)c.el.classList.add('last');if(dragging)c.el.classList.add('dragging');}
+    else if(c.idx===s+NIGHTS){/* checkout cell: no fill */}
+  });
+  const inD=addDays(startDate,s), outD=addDays(startDate,s+NIGHTS);
+  datesLine.textContent=`${fmtY(inD)} – ${fmt(outD)}`;
+  let sum=0;for(let i=0;i<NIGHTS;i++)sum+=priceFor(addDays(startDate,s+i));
+  const clean=Math.round(sum*0.14), total=sum+clean+85;
+  totalLine.textContent=`$${total} total`;
+  detailLine.textContent=`$${sum} for ${NIGHTS} nights`;
+}
+function showToast(t){toast.textContent=t;toast.classList.add('show');clearTimeout(showToast._t);showToast._t=setTimeout(()=>toast.classList.remove('show'),1600)}
+// Gesture: contact (down on selected date) != commitment (release). Move shifts preview. Cancel reverts.
+grid.addEventListener('pointerdown',e=>{
+  const cellEl=e.target.closest('.cell');if(!cellEl)return;const idx=+cellEl.dataset.idx;
+  if(idx>=startIdx&&idx<startIdx+NIGHTS){
+    dragging=true;hasDragged=false;dragStartIdx=startIdx;previewOffset=0;startX=e.clientX;startY=e.clientY;
+    grid.setPointerCapture(e.pointerId);render();e.preventDefault();
+  } else if(!cells[idx].el.classList.contains('out')){
+    // Preserve normal Airbnb behaviour: tap a new date, keep the same length of stay.
+    startIdx=clampStart(idx);committedStart=startIdx;render();showToast('Stay moved to '+fmt(addDays(startDate,startIdx)));
+  }
+});
+grid.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  const rect=cells[0].el.getBoundingClientRect();const cw=rect.width||52, rh=52;
+  const dx=e.clientX-startX, dy=e.clientY-startY;
+  const off=Math.round(dx/cw + (dy/rh)*7);
+  if(off!==previewOffset){previewOffset=off;startIdx=clampStart(dragStartIdx+off);hasDragged=true;hint.innerHTML='<b>Release to set these dates.</b> Drag back to undo.';render();}
+});
+function endDrag(commit){
+  if(!dragging)return;dragging=false;
+  if(!commit){startIdx=dragStartIdx;render();showToast('Shift cancelled');}
+  else{committedStart=startIdx;render();if(hasDragged)showToast(fmt(addDays(startDate,startIdx))+' – '+fmt(addDays(startDate,startIdx+NIGHTS)));}
+  hint.innerHTML='<b>Drag your dates</b> to shift the whole stay.';
+}
+grid.addEventListener('pointerup',()=>endDrag(true));
+grid.addEventListener('pointercancel',()=>endDrag(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dragging)endDrag(false);if(e.key==='ArrowLeft'){startIdx=clampStart(startIdx-1);committedStart=startIdx;render()}if(e.key==='ArrowRight'){startIdx=clampStart(startIdx+1);committedStart=startIdx;render()}});
+document.getElementById('minus').onclick=()=>{startIdx=clampStart(startIdx-1);committedStart=startIdx;render()};
+document.getElementById('plus').onclick=()=>{startIdx=clampStart(startIdx+1);committedStart=startIdx;render()};
+document.getElementById('clearBtn').onclick=()=>{startIdx=HOME_START;committedStart=HOME_START;render();showToast('Dates reset to Jan 14 – 19')};
+document.getElementById('saveBtn').onclick=()=>showToast('Saved · '+datesLine.textContent);
+document.getElementById('backBtn').onclick=()=>showToast('Back');
+document.getElementById('resetBtn').onclick=()=>{startIdx=HOME_START;committedStart=HOME_START;dragging=false;render();showToast('Study reset')};
+render();
+</script></body></html>

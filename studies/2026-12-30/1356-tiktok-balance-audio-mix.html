@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TikTok — Balance clip sound and music</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:#d9d9de;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif;color:#fff}
+.wrap{max-width:430px;margin:0 auto;padding:18px 12px 28px}
+.phone{background:#000;border-radius:36px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.2);min-height:760px;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;padding:12px 22px 4px;font-size:13px;font-weight:600;color:#fff}
+.top{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;font-size:15px}
+.top b{font-weight:700}.top .next{background:#fe2c55;color:#fff;border:0;border-radius:4px;padding:7px 16px;font-weight:700;font-size:14px;cursor:pointer}
+.hint{margin:2px 18px 8px;color:#a7a7ad;font-size:13px;line-height:1.4;text-align:center}
+.preview{margin:4px 16px 0;border-radius:14px;background:linear-gradient(160deg,#2b1055 0%,#7597de 55%,#fe2c55 130%);height:248px;position:relative;overflow:hidden;flex:0 0 auto}
+.preview:before{content:"";position:absolute;left:50%;top:26px;translate:-50% 0;width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,.9)}
+.preview:after{content:"";position:absolute;left:50%;top:108px;translate:-50% 0;width:118px;height:118px;border-radius:48% 48% 12px 12px;background:#111}
+.play{position:absolute;left:50%;top:50%;translate:-50% -50%;z-index:2;width:58px;height:58px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:24px;cursor:pointer}
+.play:focus-visible,.handle:focus-visible,button:focus-visible{outline:2px solid #25f4ee;outline-offset:2px}
+.captionLine{position:absolute;left:12px;bottom:10px;z-index:2;font-size:13px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.live{margin:10px 16px 0;min-height:36px;border-radius:10px;background:#1c1c1e;color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;padding:6px 10px;text-align:center;opacity:0;transition:opacity .18s}
+.live.on{opacity:1}.live.cancel{background:#2c2c2e;color:#d1d1d6}
+.mix{margin:12px 16px 0;background:#121212;border:1px solid #262626;border-radius:16px;padding:14px 14px 10px;position:relative}
+.rowLab{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;margin:0 0 6px}
+.rowLab b{font-weight:700}.pct{font-variant-numeric:tabular-nums;font-weight:700;min-width:44px;text-align:right}
+.wave{display:flex;align-items:center;gap:2px;height:44px;overflow:hidden}
+.wave i{flex:1;background:#25f4ee;border-radius:2px;min-height:4px;transition:height .12s,opacity .12s}
+.wave.music i{background:#fe2c55}
+.origMark{position:relative;height:0}
+.origMark span{position:absolute;left:0;right:0;top:-1px;border-top:2px dashed rgba(255,255,255,.55)}
+.origMark em{position:absolute;right:0;top:-18px;font-style:normal;font-size:11px;color:#a7a7ad}
+.handle{margin:8px -14px;height:44px;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;position:relative;background:transparent;border:0;width:calc(100% + 28px);color:#fff}
+.handle:before{content:"";position:absolute;left:14px;right:14px;top:50%;height:2px;background:#3a3a3c}
+.handle .knob{position:relative;z-index:1;background:#fff;color:#000;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.5);white-space:nowrap}
+.handle:active{cursor:grabbing}.handle.dragging .knob{background:#25f4ee}
+.scale{display:flex;justify-content:space-between;color:#636366;font-size:11px;margin-top:2px}
+.undo{display:none;margin:10px 16px 0;background:#fff;color:#000;border-radius:12px;padding:11px 14px;font-size:14px;justify-content:space-between;align-items:center}
+.undo.on{display:flex}.undo button{background:none;border:0;color:#fe2c55;font-weight:700;font-size:14px;cursor:pointer}
+.tools{display:flex;justify-content:space-around;padding:16px 8px 6px;color:#fff;font-size:11px;text-align:center}
+.tools span{display:block;font-size:20px;margin-bottom:3px}
+.bar{display:flex;gap:8px;justify-content:center;padding:8px 16px 18px}
+button.act{border:0;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;background:#fff;color:#000;cursor:pointer}
+button.act.secondary{background:#262626;color:#fff}
+.stepper{display:flex;gap:8px;justify-content:center;padding:0 16px}
+.stepper button{width:44px;height:36px;border-radius:999px;border:1px solid #3a3a3c;background:#1c1c1e;color:#fff;font-size:18px;cursor:pointer}
+.note{max-width:430px;margin:14px auto 0;color:#555;font-size:13px;line-height:1.5;padding:0 6px;text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><div class="wrap">
+<div class="phone">
+  <div class="status"><span>1:56</span><span>TikTok</span><span>●●●</span></div>
+  <div class="top"><span>‹</span><b>Edit</b><button class="next" type="button">Next</button></div>
+  <p class="hint">Drag the white pill between the two sounds. Drag it back to the dashed 50 / 50 line to cancel.</p>
+
+  <div class="preview">
+    <button class="play" id="playBtn" aria-label="Play preview">▶</button>
+    <div class="captionLine">@maya.makes · morning routine</div>
+  </div>
+
+  <div class="live" id="live" aria-live="polite"></div>
+  <div class="undo" id="undoBar"><span>Mix changed</span><button id="undoBtn" type="button">Undo</button></div>
+
+  <div class="mix" id="mix">
+    <div class="rowLab"><b>♪ Added music — “sunrise loop”</b><span class="pct" id="musicPct">50%</span></div>
+    <div class="wave music" id="musicWave" aria-hidden="true"></div>
+
+    <button class="handle" id="handle" aria-label="Balance original sound and music. Use up and down arrow keys to adjust.">
+      <span class="knob" id="knob">↕ Drag to balance</span>
+    </button>
+    <div class="origMark" aria-hidden="true"><span></span><em>original 50 / 50</em></div>
+
+    <div class="wave" id="origWave" aria-hidden="true" style="margin-top:14px"></div>
+    <div class="rowLab" style="margin-top:6px"><b>Original sound</b><span class="pct" id="origPct">50%</span></div>
+    <div class="scale"><span>All music</span><span>Even</span><span>All original</span></div>
+  </div>
+
+  <div class="stepper" style="margin-top:12px">
+    <button id="musicUp" aria-label="More music">+ music</button>
+    <button id="origUp" aria-label="More original sound">+ voice</button>
+  </div>
+
+  <div class="tools"><div><span>✂</span>Trim</div><div><span>♪</span>Sounds</div><div><span>T</span>Text</div><div><span>✦</span>Effects</div><div><span>▦</span>Stickers</div></div>
+  <div class="bar"><button class="act secondary" id="resetBtn" type="button">↺ Reset</button></div>
+</div>
+<p class="note">Keyboard: focus the pill, then use ↑ for more music and ↓ for more original sound. Esc cancels a drag in progress.</p>
+</div>
+<script>
+const ORIGINAL=50;
+let music=50, lastMix=null, playing=false, playTimer=null;
+const musicPct=document.getElementById('musicPct'), origPct=document.getElementById('origPct');
+const musicWave=document.getElementById('musicWave'), origWave=document.getElementById('origWave');
+const live=document.getElementById('live'), undoBar=document.getElementById('undoBar'), handle=document.getElementById('handle'), knob=document.getElementById('knob');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function bars(el,n,seed){el.innerHTML='';for(let i=0;i<n;i++){const b=document.createElement('i');const h=6+Math.abs(Math.sin(i*1.7+seed))*34;b.dataset.base=h;b.style.height=h+'px';el.appendChild(b);}}
+bars(musicWave,42,1.2); bars(origWave,42,4.1);
+function render(){
+  musicPct.textContent=music+'%'; origPct.textContent=(100-music)+'%';
+  [...musicWave.children].forEach(b=>{const base=+b.dataset.base;b.style.height=Math.max(3,base*(0.25+music/100*0.95))+'px';b.style.opacity=0.35+music/100*0.65;});
+  [...origWave.children].forEach(b=>{const base=+b.dataset.base;const o=100-music;b.style.height=Math.max(3,base*(0.25+o/100*0.95))+'px';b.style.opacity=0.35+o/100*0.65;});
+  knob.textContent = music===50 ? '↕ Drag to balance' : ('Music '+music+' · Voice '+(100-music));
+}
+function setLive(t,cancel=false){live.textContent=t;live.classList.add('on');live.classList.toggle('cancel',cancel);}
+function clearLive(){live.classList.remove('on');live.textContent='';}
+function commit(next,source){
+  next=Math.max(0,Math.min(100,Math.round(next)));
+  if(next===ORIGINAL && source==='drag'){ music=ORIGINAL; render(); clearLive(); return; }
+  if(next===music) {render(); return;}
+  lastMix=music; music=next; render(); undoBar.classList.add('on');
+  setLive(music>50?'Music is now louder — '+music+'% music, '+(100-music)+'% original':music<50?'Your voice is now clearer — '+music+'% music, '+(100-music)+'% original':'Back to an even mix — 50% music, 50% original');
+  setTimeout(()=>{if(!drag)clearLive();},2000);
+}
+// Drag: contact separates from commitment — touching only expands/labels, release commits, returning to 50 cancels.
+let drag=null;
+handle.addEventListener('pointerdown',e=>{
+  drag={startY:e.clientY,startMusic:music,active:false,pid:e.pointerId};
+  handle.setPointerCapture && handle.setPointerCapture(e.pointerId);
+  const move=ev=>{
+    if(!drag)return;
+    const dy=ev.clientY-drag.startY;
+    if(!drag.active && Math.abs(dy)<6) return;
+    if(!drag.active){drag.active=true;handle.classList.add('dragging');}
+    // Dragging down favours original sound (lower row), up favours music (upper row): 90px = 50 points.
+    const next=Math.max(0,Math.min(100,Math.round(drag.startMusic - dy*(50/90))));
+    music=next; render();
+    if(next===ORIGINAL) setLive('Back at the original 50 / 50 mix — release to cancel',true);
+    else setLive(next+'% music · '+(100-next)+'% original — release to set this mix');
+    ev.preventDefault();
+  };
+  const up=()=>{
+    document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);
+    if(!drag)return;
+    const wasActive=drag.active, start=drag.startMusic, now=music; drag=null; handle.classList.remove('dragging');
+    if(!wasActive){clearLive();render();return;}
+    if(now===ORIGINAL){music=ORIGINAL;render();clearLive();return;}
+    // commit without losing the pre-drag value for Undo
+    lastMix=start; undoBar.classList.add('on');
+    setLive('Mix set — '+now+'% music, '+(100-now)+'% original');
+    setTimeout(()=>{if(!drag)clearLive();},1800);
+  };
+  document.addEventListener('pointermove',move,{passive:false});
+  document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && drag){ music=drag.startMusic; drag=null; handle.classList.remove('dragging'); render(); clearLive(); }
+});
+handle.addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp'){e.preventDefault();commit(music+5,'key');}
+  if(e.key==='ArrowDown'){e.preventDefault();commit(music-5,'key');}
+});
+document.getElementById('musicUp').onclick=()=>commit(music+5,'key');
+document.getElementById('origUp').onclick=()=>commit(music-5,'key');
+document.getElementById('undoBtn').onclick=()=>{if(lastMix!==null){music=lastMix;lastMix=null;render();}undoBar.classList.remove('on');clearLive();};
+document.getElementById('resetBtn').onclick=()=>{music=ORIGINAL;lastMix=null;render();undoBar.classList.remove('on');clearLive();stopPlay();};
+const playBtn=document.getElementById('playBtn');
+function stopPlay(){playing=false;playBtn.textContent='▶';playBtn.setAttribute('aria-label','Play preview');if(playTimer){clearInterval(playTimer);playTimer=null;}render();}
+playBtn.onclick=()=>{
+  if(playing){stopPlay();return;}
+  playing=true;playBtn.textContent='❚❚';playBtn.setAttribute('aria-label','Pause preview');
+  if(reduced) return;
+  let t=0; playTimer=setInterval(()=>{t++;[...musicWave.children].forEach((b,i)=>{b.style.transform='translateY('+Math.sin(t/2+i)*2*(music/100)+'px)';});[...origWave.children].forEach((b,i)=>{b.style.transform='translateY('+Math.cos(t/2+i)*2*((100-music)/100)+'px)';});},120);
+};
+render();
+</script></body></html>

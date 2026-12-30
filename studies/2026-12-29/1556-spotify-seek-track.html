@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spotify — Seek</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--green:#1db954;--bg:#121212;--mut:#b3b3b3}
+body{background:#0a0a0a;display:flex;justify-content:center;padding:22px 12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#fff}
+.phone{width:390px;max-width:100%;background:linear-gradient(180deg,#3a2b3f 0,#121212 46%);border-radius:36px;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden;position:relative}
+.top{display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:22px;margin-bottom:18px}
+.top small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#e8e8e8;text-align:center;line-height:1.5}
+.art{height:330px;border-radius:8px;background:linear-gradient(145deg,#f59e7c,#7c3aed 55%,#0ea5a4);position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:18px}
+.art:before{content:"";position:absolute;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.22);right:-70px;top:-60px}
+.art:after{content:"";position:absolute;width:170px;height:170px;border-radius:50%;background:rgba(0,0,0,.18);left:-40px;bottom:30px}
+.art b{position:relative;z-index:1;font-size:28px;line-height:1.05;max-width:220px}
+.title{margin-top:22px;display:flex;justify-content:space-between;align-items:center}
+.title h1{font-size:22px}.title p{color:var(--mut);font-size:15px;margin-top:3px}.heart{color:var(--green);font-size:24px}
+/* scrub zone */
+.preview{min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-top:14px}
+#lyric{font-size:15px;font-weight:600;text-align:center;opacity:0;transform:translateY(4px);transition:opacity .18s,transform .18s}
+#meta{font-size:12px;color:var(--mut);margin-top:4px;opacity:0;transition:opacity .18s}
+.scrubbing #lyric,.scrubbing #meta{opacity:1;transform:none}
+#cancelHint{font-size:12px;color:#ff8a8a;height:16px;margin-top:2px;opacity:0}.cancel #cancelHint{opacity:1}
+.scrub{position:relative;height:44px;display:flex;align-items:center;cursor:grab;touch-action:none;margin-top:2px}
+.scrub:active{cursor:grabbing}
+.track{position:absolute;left:0;right:0;height:4px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden;transition:height .18s}
+.fill{height:100%;background:#fff;width:21%}
+.wave{position:absolute;left:0;right:0;height:38px;display:flex;align-items:center;gap:2px;opacity:0;pointer-events:none;transition:opacity .18s}
+.wave i{flex:1;background:rgba(255,255,255,.32);border-radius:99px;min-height:4px}
+.wave i.played{background:#fff}
+.scrubbing .wave{opacity:1}.scrubbing .track{opacity:0}
+.knob{position:absolute;width:12px;height:12px;border-radius:50%;background:#fff;left:21%;transform:translateX(-50%);transition:width .18s,height .18s;box-shadow:0 1px 6px rgba(0,0,0,.4);z-index:2}
+.scrubbing .knob{width:18px;height:18px}
+.times{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:-4px}
+.controls{display:flex;justify-content:space-between;align-items:center;margin:18px 4px 8px;font-size:26px}
+.play{width:64px;height:64px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;font-size:26px;border:0}
+.iconbtn{background:none;border:0;color:#fff;font-size:24px}
+.bottom{display:flex;justify-content:space-between;color:var(--mut);font-size:18px;margin-top:10px}
+.reset{margin:16px auto 2px;display:block;background:#232323;color:#fff;border:1px solid #333;padding:8px 14px;border-radius:99px;font-size:13px;cursor:pointer}
+.note{text-align:center;color:#888;font-size:12px;margin-top:8px;line-height:1.5}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style></head>
+<body><main class="phone" id="phone">
+<div class="top"><span>⌄</span><small>Playing from album<br><b style="letter-spacing:0;text-transform:none;font-size:12px">Coastlines</b></small><span>•••</span></div>
+<div class="art"><b>Neon<br>Coastlines</b></div>
+<div class="title"><div><h1>Midnight Ferry</h1><p>Lina Maro</p></div><div class="heart">♥</div></div>
+
+<div class="preview"><div id="lyric">“headlights on the water”</div><div id="meta">1:12 · Fine scrubbing</div><div id="cancelHint">Release to cancel — back to 0:47</div></div>
+<div class="scrub" id="scrub" aria-label="Seek slider" role="slider" aria-valuemin="0" aria-valuemax="222" aria-valuenow="47">
+  <div class="track"><div class="fill" id="fill"></div></div>
+  <div class="wave" id="wave"></div>
+  <div class="knob" id="knob"></div>
+</div>
+<div class="times"><span id="cur">0:47</span><span>-2:55</span></div>
+
+<div class="controls"><button class="iconbtn">🔀</button><button class="iconbtn">⏮</button><button class="play" id="play">▶</button><button class="iconbtn">⏭</button><button class="iconbtn">🔁</button></div>
+<div class="bottom"><span>▣</span><span>⤴</span></div>
+<button class="reset" id="reset">↺ Reset / replay</button>
+<p class="note">Drag the bar. Pull down to scrub finer.<br>Pull far down and release to cancel.</p>
+</main>
+<script>
+const D=222, ORIG=47;
+let cur=ORIG, preview=ORIG, dragging=false, startX=0, startY=0, startVal=ORIG;
+const scrub=document.getElementById('scrub'),phone=document.getElementById('phone'),fill=document.getElementById('fill'),knob=document.getElementById('knob'),curEl=document.getElementById('cur'),lyric=document.getElementById('lyric'),meta=document.getElementById('meta');
+const wave=document.getElementById('wave');
+const lines=[[0,'“city lights are fading”'],[28,'“headlights on the water”'],[62,'“we were almost home”'],[96,'“hold on to the railing”'],[132,'“ferry lights, turning slow”'],[168,'“morning on the other side”'],[200,'“coastline in the blue”']];
+for(let i=0;i<72;i++){const b=document.createElement('i');b.style.height=(6+Math.abs(Math.sin(i*1.7))*26+((i%7)*1.3))+'px';wave.appendChild(b)}
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function lyricFor(s){let t=lines[0][1];for(const [a,v] of lines)if(s>=a)t=v;return t}
+function render(v){const p=v/D*100;fill.style.width=p+'%';knob.style.left=p+'%';curEl.textContent=fmt(v);scrub.setAttribute('aria-valuenow',Math.round(v));[...wave.children].forEach((b,i)=>b.classList.toggle('played',i/72*D<=v));lyric.textContent=lyricFor(v)}
+render(cur);
+function rate(dy){return dy>110?0: dy>70?0.12: dy>38?0.35:1}
+scrub.addEventListener('pointerdown',e=>{dragging=true;startX=e.clientX;startY=e.clientY;startVal=cur;preview=cur;scrub.setPointerCapture(e.pointerId);phone.classList.add('scrubbing');phone.classList.remove('cancel')});
+scrub.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-startX,dy=Math.max(0,e.clientY-startY);const r=rate(dy);phone.classList.toggle('cancel',r===0);if(r===0){preview=startVal}else{preview=Math.max(0,Math.min(D,startVal+dx/scrub.clientWidth*D*r + (r<1? (dx/scrub.clientWidth*D)*(1-r)*0 :0) )); /* fine mode: dx already scaled by r via formula below */ preview=Math.max(0,Math.min(D, startVal + (dx/scrub.clientWidth*D)*r));}
+meta.textContent=fmt(preview)+' · '+(r===0?'Cancel':r===1?'Scrubbing':r===0.35?'Half-speed scrubbing':'Fine scrubbing');render(preview)});
+function end(cancelled){if(!dragging)return;dragging=false;const wasCancel=phone.classList.contains('cancel');cur=wasCancel?startVal:Math.round(preview);render(cur);phone.classList.remove('scrubbing','cancel')}
+scrub.addEventListener('pointerup',end);scrub.addEventListener('pointercancel',end);
+document.getElementById('reset').onclick=()=>{cur=ORIG;preview=ORIG;render(cur)};
+let playing=false;const play=document.getElementById('play');play.onclick=()=>{playing=!playing;play.textContent=playing?'⏸':'▶'};
+setInterval(()=>{if(playing&&!dragging){cur=(cur+1)%D;render(cur)}},1000);
+</script></body></html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apple Calendar — Reschedule by dragging</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#e9e9ed;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:#111}
+.wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:22px 12px 28px;gap:12px}
+.phone{width:390px;max-width:96vw;height:760px;background:#fff;border-radius:44px;box-shadow:0 18px 50px rgba(0,0,0,.22),0 0 0 10px #111;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.notch{height:28px;display:flex;justify-content:center}.notch i{width:110px;height:22px;background:#111;border-radius:0 0 14px 14px;display:block}
+.top{padding:2px 20px 8px;display:flex;justify-content:space-between;align-items:flex-start}
+.top small{color:#ff3b30;font-weight:600;font-size:13px;letter-spacing:.02em;text-transform:uppercase}
+.top h1{font-size:28px;margin:1px 0 0;font-weight:700;letter-spacing:-.02em}
+.top .add{color:#ff3b30;font-size:32px;line-height:1;font-weight:300}
+.days{display:flex;justify-content:space-around;padding:6px 10px 10px;border-bottom:1px solid #e5e5ea;text-align:center}
+.days div{font-size:11px;color:#8e8e93}.days b{display:flex;width:34px;height:34px;margin:4px auto 0;align-items:center;justify-content:center;font-size:16px;color:#111;border-radius:50%}
+.days .sel b{background:#ff3b30;color:#fff}
+.hint{margin:10px 16px 0;background:#fff2f2;color:#7a1f1b;font-size:13px;line-height:1.35;padding:9px 11px;border-radius:10px}
+.timeline{flex:1;overflow:hidden;position:relative;margin-top:6px}
+.hour{position:absolute;left:0;right:0;border-top:1px solid #eee;height:68px}
+.hour span{position:absolute;left:14px;top:-8px;font-size:11px;color:#8e8e93;background:#fff;padding:0 4px 0 0;width:44px;text-align:right}
+.grid{position:absolute;left:62px;right:0;top:0;bottom:0;border-left:1px solid #eee}
+.ev{position:absolute;left:70px;right:16px;border-radius:8px;padding:7px 10px;font-size:14px;line-height:1.2;overflow:hidden}
+.ev b{font-weight:600;display:block}.ev span{font-size:12px;opacity:.85}
+.grey{background:#e8eef7;border-left:4px solid #5b7aa5}.purple{background:#efe7fb;border-left:4px solid #7d5ba6}.green{background:#e6f4ea;border-left:4px solid #34a853}.teal{background:#e0f2f1;border-left:4px solid #2a9d8f}
+#ghost{position:absolute;left:70px;right:16px;border:1.5px dashed #ff6961;border-radius:8px;background:rgba(255,59,48,.05);display:none;padding:7px 10px;color:#c0271f;font-size:12px}
+#drag{background:#ffe9e7;border-left:4px solid #ff3b30;cursor:grab;touch-action:none;z-index:5;user-select:none;-webkit-user-select:none;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+#drag:focus{outline:3px solid #111;outline-offset:2px}
+#drag.lift{box-shadow:0 14px 28px rgba(0,0,0,.22);transform:scale(1.02);cursor:grabbing}
+#drag.conflict{background:#ffd7d4;border-left-color:#d70015}
+#drag.home{border:2px solid #ff3b30}
+#bubble{position:absolute;right:18px;z-index:8;background:#111;color:#fff;font-size:13px;font-weight:600;padding:7px 10px;border-radius:999px;display:none;pointer-events:none;white-space:nowrap}
+#bubble.bad{background:#d70015}#bubble.good{background:#248a3d}
+.toast{position:absolute;left:16px;right:16px;bottom:18px;background:#111;color:#fff;border-radius:14px;padding:12px 14px;display:none;justify-content:space-between;align-items:center;font-size:14px;z-index:9;box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.toast button{background:none;border:0;color:#ff9f0a;font-weight:700;font-size:14px;cursor:pointer}
+.controls{display:flex;gap:10px;align-items:center}
+.controls button{border:1px solid #c7c7cc;background:#fff;border-radius:999px;padding:9px 16px;font-size:14px;cursor:pointer}
+.note{font-size:13px;color:#555;max-width:390px;text-align:center;line-height:1.4}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}#drag.lift{transform:none;box-shadow:0 2px 6px rgba(0,0,0,.18)}}
+</style></head>
+<body><div class="wrap">
+<div class="phone" id="phone">
+<div class="notch"><i></i></div>
+<div class="top"><div><small>Tuesday</small><h1>Dec 29</h1></div><div class="add">+</div></div>
+<div class="days"><div>MON<b>28</b></div><div class="sel">TUE<b>29</b></div><div>WED<b>30</b></div><div>THU<b>31</b></div><div>FRI<b>1</b></div><div>SAT<b>2</b></div><div>SUN<b>3</b></div></div>
+<p class="hint">Hold <b>Design critique</b> and drag it to a new time. Green means free, red means it overlaps. Drag it back to its dashed slot to cancel.</p>
+<div class="timeline" id="tl"></div>
+<div class="toast" id="toast"><span id="toastText"></span><button id="undo">Undo</button></div>
+</div>
+<div class="controls"><button id="reset">↺ Reset / replay</button></div>
+<p class="note">Keyboard: focus Design critique, ↑ / ↓ moves 15 minutes, Enter commits, Esc cancels.</p>
+</div>
+<script>
+const HOUR=68, START=9, END=17, TL_TOP=0;
+const tl=document.getElementById('tl');
+const statics=[
+ {t:'Team standup',s:9.5,e:10,c:'grey',loc:'9:30–10:00 AM'},
+ {t:'Portfolio review',s:11,e:12,c:'purple',loc:'11:00 AM–12:00 PM'},
+ {t:'Lunch with Dana',s:12.5,e:13,c:'green',loc:'12:30–1:00 PM · Café'},
+ {t:'Focus block',s:16,e:17,c:'teal',loc:'4:00–5:00 PM'}
+];
+for(let h=START;h<=END;h++){let d=document.createElement('div');d.className='hour';d.style.top=((h-START)*HOUR)+'px';d.innerHTML='<span>'+fmtH(h)+'</span>';tl.appendChild(d)}
+let grid=document.createElement('div');grid.className='grid';tl.appendChild(grid);
+statics.forEach(ev=>{let d=document.createElement('div');d.className='ev '+ev.c;d.style.top=((ev.s-START)*HOUR+2)+'px';d.style.height=((ev.e-START)*HOUR-4)+'px';d.innerHTML='<b>'+ev.t+'</b><span>'+ev.loc+'</span>';tl.appendChild(d)});
+let ghost=document.createElement('div');ghost.id='ghost';ghost.textContent='Original · 2:00–3:00 PM';tl.appendChild(ghost);
+let drag=document.createElement('div');drag.id='drag';drag.className='ev';drag.tabIndex=0;drag.setAttribute('role','button');drag.setAttribute('aria-label','Design critique, 2 to 3 PM. Use arrow keys to move, Enter to commit.');
+tl.appendChild(drag);
+let bubble=document.createElement('div');bubble.id='bubble';tl.appendChild(bubble);
+function fmtH(h){if(h===12)return'12 PM';if(h>12)return (h-12)+' PM';return h+' AM'}
+function fmtT(v){let hh=Math.floor(v),mm=Math.round((v-hh)*60);let ap=hh>=12?'PM':'AM';let h12=hh%12||12;return h12+':'+String(mm).padStart(2,'0')+' '+ap}
+let orig=14, committed=14, cur=14, dragging=false, startY=0, startTop=0, prevCommitted=14;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function render(v){cur=v;drag.style.top=((v-START)*HOUR+2)+'px';drag.style.height=(HOUR-4)+'px';drag.innerHTML='<b>Design critique</b><span>'+fmtT(v)+'–'+fmtT(v+1)+' · With Sam and Priya</span>'}
+render(committed);
+function conflict(v){return statics.find(e=>v<e.e && (v+1)>e.s)}
+function updateBubble(v){
+ bubble.style.display='block';bubble.style.top=((v-START)*HOUR-34)+'px';
+ let c=conflict(v);
+ drag.classList.toggle('conflict',!!c); drag.classList.toggle('home',Math.abs(v-orig)<0.01);
+ if(Math.abs(v-orig)<0.01){bubble.className='';bubble.id='bubble';bubble.style.background='#555';bubble.textContent=fmtT(v)+' · release to cancel'}
+ else if(c){bubble.className='bad';bubble.style.background='';bubble.textContent=fmtT(v)+' · overlaps '+c.t}
+ else{bubble.className='good';bubble.style.background='';bubble.textContent=fmtT(v)+'–'+fmtT(v+1)+' · free'}
+ bubble.id='bubble';
+}
+drag.addEventListener('pointerdown',e=>{dragging=true;prevCommitted=committed;orig=committed;startY=e.clientY;startTop=committed;drag.setPointerCapture(e.pointerId);drag.classList.add('lift');ghost.textContent='Original · '+fmtT(orig)+'–'+fmtT(orig+1);ghost.style.display='block';ghost.style.top=((orig-START)*HOUR+2)+'px';ghost.style.height=(HOUR-4)+'px';updateBubble(cur);e.preventDefault()});
+drag.addEventListener('pointermove',e=>{if(!dragging)return;let dy=e.clientY-startY;let raw=startTop+dy/HOUR;let snapped=Math.round(raw*4)/4;snapped=Math.max(START,Math.min(END-1,snapped));render(snapped);updateBubble(snapped)});
+function endDrag(commit){
+ dragging=false;drag.classList.remove('lift');bubble.style.display='none';ghost.style.display='none';
+ if(!commit || conflict(cur) || Math.abs(cur-orig)<0.01){ // cancel / conflict bounce back
+   if(!reduced) drag.style.transition='top .22s ease'; render(orig); setTimeout(()=>drag.style.transition='',240); committed=orig;
+ } else {
+   committed=cur; showToast('Design critique moved to '+fmtT(committed)+'–'+fmtT(committed+1));
+ }
+ drag.classList.remove('conflict','home');
+}
+drag.addEventListener('pointerup',()=>endDrag(true));
+drag.addEventListener('pointercancel',()=>endDrag(false));
+// keyboard path = reduced-motion friendly commitment model
+let kbTemp=null;
+drag.addEventListener('keydown',e=>{
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(kbTemp===null){kbTemp=committed;orig=committed;ghost.style.display='block';ghost.style.top=((orig-START)*HOUR+2)+'px';ghost.style.height=(HOUR-4)+'px'} kbTemp=Math.max(START,Math.min(END-1,kbTemp+(e.key==='ArrowDown'?0.25:-0.25)));render(kbTemp);updateBubble(kbTemp);e.preventDefault()}
+ if(e.key==='Enter'&&kbTemp!==null){cur=kbTemp;kbTemp=null;endDrag(true)}
+ if(e.key==='Escape'&&kbTemp!==null){cur=orig;kbTemp=null;endDrag(false)}
+});
+let toastTimer;
+function showToast(msg){let t=document.getElementById('toast');document.getElementById('toastText').textContent=msg;t.style.display='flex';clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display='none',5000)}
+document.getElementById('undo').onclick=()=>{committed=prevCommitted;orig=committed;render(committed);document.getElementById('toast').style.display='none';showToast('Moved back to '+fmtT(committed)+'–'+fmtT(committed+1))};
+document.getElementById('reset').onclick=()=>{committed=14;orig=14;prevCommitted=14;render(14);document.getElementById('toast').style.display='none';bubble.style.display='none';ghost.style.display='none'};
+</script></div></body></html>
