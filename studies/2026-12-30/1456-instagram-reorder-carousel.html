@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Instagram — Reorder a carousel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --ig-text: #000;
+    --ig-secondary: #737373;
+    --ig-separator: #dbdbdb;
+    --ig-blue: #0095f6;
+    --ig-bg: #fff;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #e9e9ec;
+    min-height: 100vh;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 28px 12px 40px;
+    color: var(--ig-text);
+  }
+  .phone {
+    width: 375px; max-width: 100%;
+    background: var(--ig-bg);
+    border-radius: 36px;
+    overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0,0,0,.28), 0 0 0 1px rgba(0,0,0,.08);
+    user-select: none;
+  }
+  /* Status bar */
+  .statusbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 22px 4px; font-size: 14px; font-weight: 600;
+  }
+  .statusbar .icons { display: flex; gap: 6px; align-items: center; font-size: 11px; letter-spacing: 1px; }
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px 10px;
+  }
+  header .back { font-size: 26px; line-height: 1; width: 40px; cursor: pointer; background: none; border: 0; color: var(--ig-text); text-align: left; }
+  header h1 { font-size: 17px; font-weight: 600; }
+  header .next { width: 52px; text-align: right; color: var(--ig-blue); font-weight: 600; font-size: 16px; background: none; border: 0; cursor: pointer; padding: 0; }
+  /* Preview */
+  .preview-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; background: #111; overflow: hidden; }
+  .preview {
+    position: absolute; inset: 0;
+    display: flex; align-items: flex-end;
+    transition: background .18s ease;
+  }
+  .preview .scene {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  }
+  .preview .scene .motif {
+    width: 150px; height: 150px; border-radius: 50%;
+    background: rgba(255,255,255,.28);
+    border: 3px solid rgba(255,255,255,.55);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 54px; font-weight: 700; color: rgba(255,255,255,.92);
+  }
+  .preview .caption {
+    position: relative; z-index: 2;
+    width: 100%; padding: 34px 16px 14px;
+    background: linear-gradient(transparent, rgba(0,0,0,.45));
+    color: #fff;
+  }
+  .preview .caption .name { font-size: 17px; font-weight: 600; }
+  .preview .caption .sub { font-size: 13px; opacity: .85; margin-top: 2px; }
+  .counter {
+    position: absolute; top: 12px; right: 12px; z-index: 3;
+    background: rgba(0,0,0,.65); color: #fff;
+    font-size: 12px; font-weight: 500;
+    padding: 4px 10px; border-radius: 999px;
+    min-width: 44px; text-align: center;
+  }
+  .counter.moving { background: var(--ig-blue); }
+  /* Toolbar row under preview, as in the editor */
+  .toolbar {
+    display: flex; align-items: center; gap: 22px;
+    padding: 12px 16px 4px; font-size: 13px; color: var(--ig-text);
+  }
+  .toolbar span { display: flex; align-items: center; gap: 6px; }
+  .toolbar .dot { width: 22px; height: 22px; border: 1.6px solid var(--ig-text); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
+  /* Filmstrip */
+  .strip-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 14px 16px 8px;
+  }
+  .strip-head .hint { font-size: 13px; color: var(--ig-secondary); min-height: 17px; }
+  .strip-head .hint strong { color: var(--ig-text); font-weight: 600; }
+  .strip-head .hint.cancel { color: #c1352f; }
+  .strip {
+    position: relative;
+    display: flex; gap: 8px;
+    padding: 2px 16px 6px;
+    touch-action: none;
+  }
+  .thumb {
+    position: relative;
+    width: 62px; height: 62px; flex: 0 0 62px;
+    border-radius: 8px;
+    cursor: grab;
+    outline: none;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .thumb .face {
+    position: absolute; inset: 0; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; color: rgba(255,255,255,.95);
+    border: 2px solid transparent;
+  }
+  .thumb.selected .face { border-color: var(--ig-text); }
+  .thumb:focus-visible .face { border-color: var(--ig-blue); }
+  .thumb .badge {
+    position: absolute; top: 4px; right: 4px; z-index: 2;
+    width: 19px; height: 19px; border-radius: 50%;
+    background: rgba(0,0,0,.62); color: #fff;
+    font-size: 11px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .thumb.dragging { cursor: grabbing; z-index: 10; transition: none; }
+  .thumb.dragging .face { box-shadow: 0 10px 24px rgba(0,0,0,.35); border-color: #fff; }
+  .slot-ghost {
+    position: absolute; top: 2px;
+    width: 62px; height: 62px; border-radius: 8px;
+    border: 2px dashed #b5b5b5;
+    pointer-events: none;
+  }
+  /* Caption field, as in the composer */
+  .composer { padding: 12px 16px 4px; border-top: 1px solid #efefef; margin-top: 10px; display: flex; gap: 10px; align-items: center; }
+  .composer .avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888); flex: 0 0 30px; }
+  .composer .placeholder { font-size: 14px; color: var(--ig-secondary); }
+  .rows { padding: 6px 16px 14px; font-size: 14px; }
+  .rows .row { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid #efefef; }
+  .rows .row:last-child { border-bottom: 0; }
+  .rows .row .chev { color: #c7c7c7; }
+  /* Controls */
+  .controls {
+    display: flex; gap: 10px; align-items: center;
+    padding: 12px 16px 20px;
+  }
+  .controls button {
+    font: inherit; font-size: 14px; font-weight: 600;
+    border-radius: 10px; padding: 9px 16px; cursor: pointer;
+  }
+  #undoBtn { background: #efefef; border: 0; color: var(--ig-text); visibility: hidden; }
+  #undoBtn.show { visibility: visible; }
+  #resetBtn { background: none; border: 1px solid var(--ig-separator); color: var(--ig-text); margin-left: auto; }
+  .toast {
+    margin: 0 16px; font-size: 13px; color: var(--ig-secondary); min-height: 18px;
+  }
+  body.reduced .thumb, body.reduced .preview { transition: none !important; }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="statusbar"><span>2:56</span><span class="icons">5G&nbsp;&#9646;&#9646;&#9646;</span></div>
+  <header>
+    <button class="back" id="backBtn" aria-label="Back">&#8592;</button>
+    <h1>New post</h1>
+    <button class="next" id="nextBtn">Next</button>
+  </header>
+
+  <div class="preview-wrap">
+    <div class="preview" id="preview">
+      <div class="scene"><div class="motif" id="motif">M</div></div>
+      <div class="caption"><div class="name" id="capName"></div><div class="sub" id="capSub"></div></div>
+    </div>
+    <div class="counter" id="counter">1 / 5</div>
+  </div>
+
+  <div class="toolbar">
+    <span><span class="dot">Aa</span> Edit</span>
+    <span><span class="dot">&#9835;</span> Music</span>
+    <span><span class="dot">&#9786;</span> Tag people</span>
+  </div>
+
+  <div class="strip-head">
+    <div class="hint" id="hint">Drag a photo to reorder it</div>
+  </div>
+  <div class="strip" id="strip" aria-label="Carousel photos. Drag a photo left or right to reorder."></div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="composer">
+    <div class="avatar"></div>
+    <div class="placeholder">Add a caption&hellip;</div>
+  </div>
+  <div class="rows">
+    <div class="row"><span>Add location</span><span class="chev">&#8250;</span></div>
+    <div class="row"><span>Share to&hellip;</span><span class="chev">&#8250;</span></div>
+  </div>
+
+  <div class="controls">
+    <button id="undoBtn">Undo</button>
+    <button id="resetBtn">Reset</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var ITEMS = {
+    market: { id: 'market', letter: 'M', name: 'Morning market', sub: 'First stop, Saturday', bg: 'linear-gradient(150deg,#f6a04d,#e6683c 55%,#dc2743)' },
+    coffee: { id: 'coffee', letter: 'C', name: 'Coffee, first pour', sub: 'The stall at the corner', bg: 'linear-gradient(150deg,#7a4a2b,#a9713f 55%,#d9a066)' },
+    bridge: { id: 'bridge', letter: 'B', name: 'The old bridge', sub: 'Crossing at noon', bg: 'linear-gradient(150deg,#3d7ea6,#5aa7c7 55%,#9fd3e8)' },
+    dog:    { id: 'dog',    letter: 'D', name: 'Someone\u2019s dog', sub: 'Waited very patiently', bg: 'linear-gradient(150deg,#5b8c5a,#7fb069 55%,#c6d870)' },
+    sunset: { id: 'sunset', letter: 'S', name: 'Sunset over the river', sub: 'Last photo of the day', bg: 'linear-gradient(150deg,#5b4b8a,#b565a7 55%,#f0a868)' }
+  };
+  var INITIAL = ['market', 'coffee', 'bridge', 'dog', 'sunset'];
+
+  var order = INITIAL.slice();
+  var selectedId = order[0];
+  var undoStack = []; // previous orders, most recent last
+
+  var strip = document.getElementById('strip');
+  var preview = document.getElementById('preview');
+  var motif = document.getElementById('motif');
+  var capName = document.getElementById('capName');
+  var capSub = document.getElementById('capSub');
+  var counter = document.getElementById('counter');
+  var hint = document.getElementById('hint');
+  var toast = document.getElementById('toast');
+  var undoBtn = document.getElementById('undoBtn');
+  var resetBtn = document.getElementById('resetBtn');
+
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) document.body.classList.add('reduced');
+
+  var THUMB = 62, GAP = 8, STEP = THUMB + GAP;
+
+  function renderPreview(id, positionIndex) {
+    var it = ITEMS[id];
+    preview.style.background = it.bg;
+    motif.textContent = it.letter;
+    capName.textContent = it.name;
+    capSub.textContent = it.sub;
+    counter.textContent = (positionIndex + 1) + ' / ' + order.length;
+  }
+
+  function buildStrip() {
+    strip.innerHTML = '';
+    order.forEach(function (id, i) {
+      var it = ITEMS[id];
+      var el = document.createElement('div');
+      el.className = 'thumb' + (id === selectedId ? ' selected' : '');
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('role', 'button');
+      el.dataset.id = id;
+      el.setAttribute('aria-label', it.name + ', photo ' + (i + 1) + ' of ' + order.length + '. Arrow keys move it.');
+      el.innerHTML = '<div class="face" style="background:' + it.bg + '">' + it.letter + '</div>' +
+                     '<div class="badge">' + (i + 1) + '</div>';
+      strip.appendChild(el);
+    });
+  }
+
+  function refreshBadges(previewOrder) {
+    var pos = {};
+    previewOrder.forEach(function (id, i) { pos[id] = i; });
+    Array.prototype.forEach.call(strip.querySelectorAll('.thumb'), function (el) {
+      var b = el.querySelector('.badge');
+      if (b) b.textContent = pos[el.dataset.id] + 1;
+      el.setAttribute('aria-label', ITEMS[el.dataset.id].name + ', photo ' + (pos[el.dataset.id] + 1) + ' of ' + order.length);
+    });
+  }
+
+  function setSelected(id, posIndex) {
+    selectedId = id;
+    Array.prototype.forEach.call(strip.children, function (el) {
+      el.classList.toggle('selected', el.dataset.id === id);
+    });
+    renderPreview(id, posIndex != null ? posIndex : order.indexOf(id));
+  }
+
+  /* ---------- Drag ---------- */
+  var drag = null;
+
+  strip.addEventListener('pointerdown', function (e) {
+    var el = e.target.closest('.thumb');
+    if (!el || drag) return;
+    var idx = order.indexOf(el.dataset.id);
+    drag = {
+      el: el, id: el.dataset.id, from: idx,
+      startX: e.clientX, dx: 0, active: false,
+      target: idx, pointerId: e.pointerId
+    };
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+
+  strip.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    drag.dx = e.clientX - drag.startX;
+    if (!drag.active && Math.abs(drag.dx) > 6) {
+      drag.active = true;
+      drag.el.classList.add('dragging');
+      counter.classList.add('moving');
+      var ghost = document.createElement('div');
+      ghost.className = 'slot-ghost';
+      ghost.id = 'slotGhost';
+      ghost.style.left = (16 + drag.from * STEP) + 'px';
+      strip.appendChild(ghost);
+      setSelected(drag.id, drag.from);
+    }
+    if (!drag.active) return;
+
+    var maxDx = (order.length - 1 - drag.from) * STEP;
+    var minDx = -drag.from * STEP;
+    var dx = Math.max(minDx, Math.min(maxDx, drag.dx));
+    drag.dxClamped = dx;
+    drag.el.style.transform = 'translateX(' + dx + 'px) scale(1.07)';
+
+    var target = drag.from + Math.round(dx / STEP);
+    target = Math.max(0, Math.min(order.length - 1, target));
+    drag.target = target;
+
+    // Preview order: dragged item moved to target, others close ranks
+    var previewOrder = order.slice();
+    previewOrder.splice(drag.from, 1);
+    previewOrder.splice(target, 0, drag.id);
+
+    // Shift the other thumbs to their preview slots; a dashed ghost marks the origin slot
+    Array.prototype.forEach.call(strip.querySelectorAll('.thumb'), function (el) {
+      if (el === drag.el) return;
+      var curSlot = order.indexOf(el.dataset.id);
+      var newSlot = previewOrder.indexOf(el.dataset.id);
+      el.style.transform = 'translateX(' + ((newSlot - curSlot) * STEP) + 'px)';
+    });
+    var ghostEl = document.getElementById('slotGhost');
+    if (ghostEl) ghostEl.style.opacity = (target === drag.from) ? '0' : '1';
+
+    refreshBadges(previewOrder);
+    renderPreview(drag.id, target);
+
+    if (target === drag.from) {
+      hint.innerHTML = '<strong>Original spot</strong> &mdash; let go to leave it here';
+      hint.classList.add('cancel');
+    } else {
+      hint.innerHTML = 'Moving to <strong>position ' + (target + 1) + '</strong> &mdash; let go to place it';
+      hint.classList.remove('cancel');
+    }
+  });
+
+  function endDrag(commit) {
+    if (!drag) return;
+    var d = drag; drag = null;
+    var wasActive = d.active;
+    d.el.classList.remove('dragging');
+    counter.classList.remove('moving');
+    Array.prototype.forEach.call(strip.children, function (el) {
+      el.style.transform = '';
+      el.classList.remove('ghost-slot');
+    });
+    hint.classList.remove('cancel');
+    hint.textContent = 'Drag a photo to reorder it';
+
+    if (wasActive && commit && d.target !== d.from) {
+      undoStack.push(order.slice());
+      var next = order.slice();
+      next.splice(d.from, 1);
+      next.splice(d.target, 0, d.id);
+      order = next;
+      buildStrip();
+      setSelected(d.id, d.target);
+      toast.textContent = ITEMS[d.id].name + ' is now photo ' + (d.target + 1) + '.';
+      undoBtn.classList.add('show');
+    } else {
+      // Tap (no drag) selects; a cancelled drag just settles back
+      buildStrip();
+      setSelected(d.id, order.indexOf(d.id));
+      if (wasActive) toast.textContent = 'Left where it was.';
+    }
+  }
+
+  strip.addEventListener('pointerup', function (e) {
+    if (drag && e.pointerId === drag.pointerId) endDrag(true);
+  });
+  strip.addEventListener('pointercancel', function (e) {
+    if (drag && e.pointerId === drag.pointerId) endDrag(false);
+  });
+
+  /* Keyboard: arrow keys move the focused photo one slot */
+  strip.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var el = e.target.closest('.thumb');
+    if (!el) return;
+    e.preventDefault();
+    var idx = order.indexOf(el.dataset.id);
+    var to = idx + (e.key === 'ArrowRight' ? 1 : -1);
+    if (to < 0 || to >= order.length) return;
+    undoStack.push(order.slice());
+    var next = order.slice();
+    next.splice(idx, 1);
+    next.splice(to, 0, el.dataset.id);
+    order = next;
+    buildStrip();
+    setSelected(el.dataset.id, to);
+    var focusEl = strip.children[to];
+    if (focusEl) focusEl.focus();
+    toast.textContent = ITEMS[el.dataset.id].name + ' is now photo ' + (to + 1) + '.';
+    undoBtn.classList.add('show');
+  });
+
+  undoBtn.addEventListener('click', function () {
+    if (!undoStack.length) return;
+    order = undoStack.pop();
+    buildStrip();
+    setSelected(selectedId, order.indexOf(selectedId));
+    toast.textContent = 'Order restored.';
+    if (!undoStack.length) undoBtn.classList.remove('show');
+  });
+
+  resetBtn.addEventListener('click', function () {
+    order = INITIAL.slice();
+    undoStack = [];
+    buildStrip();
+    setSelected(INITIAL[0], 0);
+    toast.textContent = 'Back to the order you picked them in.';
+    undoBtn.classList.remove('show');
+    hint.textContent = 'Drag a photo to reorder it';
+  });
+
+  document.getElementById('nextBtn').addEventListener('click', function () {
+    toast.textContent = 'Order: ' + order.map(function (id) { return ITEMS[id].name; }).join(' \u2192 ');
+  });
+  document.getElementById('backBtn').addEventListener('click', function () {
+    toast.textContent = '';
+  });
+
+  buildStrip();
+  renderPreview(selectedId, 0);
+})();
+</script>
+</body>
+</html>
