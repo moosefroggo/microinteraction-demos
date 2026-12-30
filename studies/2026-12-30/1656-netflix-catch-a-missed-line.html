@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Netflix — Catch a missed line</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:#e9e9e9;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;align-items:center;padding:22px 0 30px;color:#fff}
+  .phone{width:390px;max-width:96vw;background:#000;border-radius:36px;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.35);position:relative;height:760px;display:flex;flex-direction:column}
+  header{padding:16px 16px 10px;display:flex;align-items:center;gap:12px;background:#000}
+  .n{color:#e50914;font-weight:900;font-size:28px;line-height:1;letter-spacing:-2px}
+  .search{margin-left:auto;color:#ddd;font-size:20px}
+  .avatar{width:28px;height:28px;border-radius:4px;background:#2a6db0}
+  .meta{padding:2px 16px 12px;background:#000}
+  .meta h1{font-size:20px;font-weight:700}
+  .meta p{font-size:12.5px;color:#a3a3a3;margin-top:4px}
+  .meta p b{color:#46d369;font-weight:600}
+  /* player */
+  #player{position:relative;height:292px;background:linear-gradient(180deg,#0d2136 0 52%,#071521 52% 100%);overflow:hidden;touch-action:none;cursor:grab;flex:none}
+  #player:active{cursor:grabbing}
+  .moon{position:absolute;right:52px;top:28px;width:44px;height:44px;border-radius:50%;background:#e8e4d2;box-shadow:0 0 24px rgba(232,228,210,.35)}
+  .water{position:absolute;left:0;right:0;top:152px;height:140px;background:linear-gradient(180deg,#12314a,#050f18)}
+  .water:before{content:"";position:absolute;left:30px;top:22px;width:300px;height:70px;background:repeating-linear-gradient(180deg,transparent 0 13px,rgba(160,200,230,.14) 13px 15px)}
+  .boat{position:absolute;left:128px;top:118px;width:120px;height:34px;background:#0a0a0a;border-radius:4px 4px 18px 18px}
+  .boat:before{content:"";position:absolute;left:48px;top:-34px;width:10px;height:36px;background:#0a0a0a}
+  .boat:after{content:"";position:absolute;left:58px;top:-32px;width:34px;height:22px;background:#d8d2bd;border-radius:2px 10px 2px 2px}
+  .light{position:absolute;left:36px;top:64px;width:12px;height:12px;border-radius:50%;background:#ffc84d;box-shadow:0 0 18px 6px rgba(255,200,77,.45)}
+  .tower{position:absolute;left:30px;top:76px;width:24px;height:76px;background:#101820;clip-path:polygon(28% 0,72% 0,88% 100%,12% 100%)}
+  #sceneShift{position:absolute;inset:0;will-change:transform}
+  #subtitle{position:absolute;left:34px;right:34px;bottom:52px;text-align:center;z-index:4;pointer-events:none}
+  #subtitle span{background:rgba(0,0,0,.78);color:#fff;font-size:17px;line-height:1.35;padding:3px 8px;border-radius:3px}
+  #deltaBadge{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.82);border:1px solid rgba(255,255,255,.35);padding:7px 12px;border-radius:20px;font-size:14px;font-weight:700;opacity:0;z-index:6;pointer-events:none;white-space:nowrap}
+  #deltaBadge.on{opacity:1}
+  #deltaBadge.cancel{border-color:#ffc84d;color:#ffc84d}
+  /* progress */
+  #progressWrap{position:absolute;left:16px;right:16px;bottom:18px;height:22px;z-index:5}
+  #track{position:absolute;left:0;right:0;top:9px;height:4px;background:rgba(255,255,255,.32);border-radius:2px}
+  #played{position:absolute;left:0;top:9px;height:4px;background:#e50914;border-radius:2px}
+  #origMark{position:absolute;top:3px;width:2px;height:16px;background:transparent;border-left:2px dashed #ffc84d;opacity:0}
+  #origMark.on{opacity:1}
+  #knob{position:absolute;top:5px;width:12px;height:12px;border-radius:50%;background:#e50914;transform:translateX(-50%)}
+  #times{position:absolute;left:16px;right:16px;bottom:2px;display:flex;justify-content:space-between;font-size:11px;color:#d4d4d4;z-index:5}
+  /* transcript ribbon */
+  #ribbon{position:absolute;left:0;right:0;bottom:0;background:rgba(10,10,10,.96);padding:12px 16px 14px;transform:translateY(105%);transition:transform .26s cubic-bezier(.3,1.15,.4,1);z-index:8;max-height:178px;overflow:hidden}
+  #ribbon.open{transform:translateY(0)}
+  #ribbon .when{font-size:13px;color:#a3a3a3;margin-bottom:8px}
+  #ribbon .when b{color:#fff;font-size:14px}
+  .line{font-size:15.5px;line-height:1.4;color:#8a8a8a;padding:3px 0}
+  .line.hot{color:#fff;font-weight:700}
+  .line.hot:before{content:"› ";color:#e50914;font-weight:900}
+  /* controls */
+  .controls{display:flex;align-items:center;justify-content:space-around;padding:14px 26px 6px;background:#000}
+  .cbtn{background:none;border:none;color:#fff;font-size:13px;cursor:pointer;text-align:center;line-height:1.3}
+  .cbtn .ic{font-size:24px;display:block}
+  #playBtn .ic{font-size:30px}
+  /* recent lines (also the reduced-motion / tap path) */
+  .recent{padding:12px 16px 0;flex:1;background:#000}
+  .recent h2{font-size:15px;font-weight:700;margin-bottom:6px}
+  .rline{display:flex;gap:12px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid #222;color:#d4d4d4;padding:10px 2px;font-size:14.5px;cursor:pointer;line-height:1.35}
+  .rline .t{color:#8a8a8a;font-size:12.5px;flex:none;padding-top:2px;width:38px}
+  .rline.cur{color:#fff;font-weight:600}
+  /* toast */
+  #toast{position:absolute;left:16px;right:16px;bottom:16px;background:#232323;color:#fff;border-radius:10px;padding:13px 16px;display:none;align-items:center;gap:10px;z-index:12;font-size:14.5px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  #toast.show{display:flex}
+  #toast span{flex:1}
+  #undoBtn{background:none;border:none;color:#fff;font-weight:800;font-size:14.5px;cursor:pointer;text-decoration:underline}
+  .hint{margin-top:14px;font-size:13.5px;color:#444;text-align:center;width:390px;max-width:94vw;line-height:1.45}
+  #resetBtn{margin-top:10px;background:#111;color:#fff;border:none;padding:9px 18px;border-radius:20px;font-size:14px;cursor:pointer}
+  @media (prefers-reduced-motion: reduce){
+    #ribbon{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header><div class="n">N</div><div class="search">&#128269;</div><div class="avatar"></div></header>
+  <div class="meta">
+    <h1>Harbor Lights</h1>
+    <p><b>98% Match</b> &nbsp;S1:E4 &ldquo;Low Tide&rdquo; &nbsp;·&nbsp; 52m</p>
+  </div>
+
+  <div id="player" aria-label="Video player. Drag left or right to scrub by dialogue line.">
+    <div id="sceneShift">
+      <div class="moon"></div><div class="water"></div><div class="tower"></div><div class="light"></div><div class="boat"></div>
+    </div>
+    <div id="deltaBadge"></div>
+    <div id="subtitle"><span id="subtitleText"></span></div>
+    <div id="progressWrap">
+      <div id="track"></div><div id="played"></div><div id="origMark"></div><div id="knob"></div>
+    </div>
+    <div id="times"><span id="curTime"></span><span>52:30</span></div>
+    <div id="ribbon">
+      <div class="when">Go to <b id="ribbonTime"></b> <span id="ribbonState"></span></div>
+      <div id="ribbonLines"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="cbtn" id="backBtn"><span class="ic">&#8634;</span>-10s</button>
+    <button class="cbtn" id="playBtn"><span class="ic" id="playIc">&#10073;&#10073;</span><span id="playLbl">Pause</span></button>
+    <button class="cbtn" id="fwdBtn"><span class="ic">&#8635;</span>+10s</button>
+  </div>
+
+  <div class="recent">
+    <h2>Recent lines</h2>
+    <div id="recentList"></div>
+  </div>
+
+  <div id="toast"><span id="toastText"></span><button id="undoBtn">Undo</button></div>
+</div>
+<p class="hint">Drag left or right on the picture. The line under your drag is the line you land on.<br>Drag back to the dashed mark and let go, and nothing changes.</p>
+<button id="resetBtn">Reset / replay</button>
+
+<script>
+(function(){
+  var TOTAL=3150, START=1944; // 52:30 total, starts at 32:24
+  var lines=[
+    {off:-78, text:"The ferry doesn't run after midnight."},
+    {off:-62, text:"Then we walk the causeway."},
+    {off:-47, text:"You said the tide would hold."},
+    {off:-31, text:"It held last spring."},
+    {off:-18, text:"Look — the light is still on."},
+    {off:-6,  text:"That's Mara's signal."},
+    {off:0,   text:"If it blinks twice, we run."},
+    {off:12,  text:"And if it doesn't?"},
+    {off:24,  text:"Then we were never here."}
+  ];
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var player=document.getElementById('player'), scene=document.getElementById('sceneShift'),
+      sub=document.getElementById('subtitleText'), badge=document.getElementById('deltaBadge'),
+      played=document.getElementById('played'), knob=document.getElementById('knob'),
+      orig=document.getElementById('origMark'), curTime=document.getElementById('curTime'),
+      ribbon=document.getElementById('ribbon'), ribbonTime=document.getElementById('ribbonTime'),
+      ribbonState=document.getElementById('ribbonState'), ribbonLines=document.getElementById('ribbonLines'),
+      toast=document.getElementById('toast'), toastText=document.getElementById('toastText'),
+      recentList=document.getElementById('recentList');
+  var current=START, beforeDrag=START, dragging=false, startX=0, preview=START, toastTimer=null, playing=true;
+
+  function fmt(s){ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); }
+  function lineAt(t){
+    var best=lines[0];
+    for(var i=0;i<lines.length;i++){ if(START+lines[i].off<=t) best=lines[i]; }
+    return best;
+  }
+  function render(t, isPreview){
+    var pct=(t/TOTAL*100);
+    played.style.width=pct+'%'; knob.style.left=pct+'%';
+    curTime.textContent=fmt(t);
+    sub.textContent=lineAt(t).text;
+    // scene pans slightly with the scrub, caused by the drag itself
+    if(!reduced) scene.style.transform='translateX('+((START-t)*0.35)+'px)';
+  }
+  function renderRibbon(t){
+    ribbonTime.textContent=fmt(t);
+    var nearCancel=Math.abs(t-beforeDrag)<3;
+    ribbonState.textContent=nearCancel?'· back at where you were — release to cancel':'';
+    ribbonLines.innerHTML='';
+    var hot=lineAt(t);
+    lines.forEach(function(l){
+      if(Math.abs(l.off-(t-START))>46 && l!==hot) return;
+      var d=document.createElement('div'); d.className='line'+(l===hot?' hot':'');
+      d.textContent=l.text; ribbonLines.appendChild(d);
+    });
+    badge.textContent=(t<beforeDrag?'−':'+')+fmt(Math.abs(t-beforeDrag))+(nearCancel?' · release to cancel':'');
+    badge.classList.toggle('cancel', nearCancel);
+  }
+  function renderRecent(){
+    recentList.innerHTML='';
+    lines.slice(0,7).forEach(function(l){
+      var b=document.createElement('button'); b.className='rline'+(START+l.off===current||(l===lineAt(current)&&l.off<=0)?' cur':'');
+      b.innerHTML='<span class="t">'+fmt(START+l.off)+'</span><span>'+l.text+'</span>';
+      b.addEventListener('click',function(){ seekTo(START+l.off); });
+      recentList.appendChild(b);
+    });
+  }
+  function showToast(msg){
+    toastText.textContent=msg; toast.classList.add('show');
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){toast.classList.remove('show');},5000);
+  }
+  function seekTo(t){
+    var prev=current; current=Math.max(0,Math.min(TOTAL,t));
+    render(current,false); renderRecent();
+    if(current!==prev) showToast('Went to '+fmt(current)+' — “'+lineAt(current).text+'”');
+    lastFrom=prev;
+  }
+  var lastFrom=START;
+  document.getElementById('undoBtn').addEventListener('click',function(){
+    current=lastFrom; render(current,false); renderRecent(); toast.classList.remove('show');
+  });
+
+  player.addEventListener('pointerdown',function(e){
+    if(e.target.closest('#ribbon')) return;
+    e.preventDefault(); player.setPointerCapture(e.pointerId);
+    dragging=true; startX=e.clientX; beforeDrag=current; preview=current;
+    orig.style.left=(beforeDrag/TOTAL*100)+'%'; orig.classList.add('on');
+  });
+  player.addEventListener('pointermove',function(e){
+    if(!dragging) return;
+    var dx=e.clientX-startX;
+    // 1px = 0.35s: a full-width drag covers about two minutes
+    preview=Math.max(START-95, Math.min(START+40, beforeDrag+dx*0.35));
+    // clamp preview around where this drag started, not the episode start
+    preview=Math.max(beforeDrag-95, Math.min(beforeDrag+40, preview));
+    render(preview,true); renderRibbon(preview);
+    ribbon.classList.add('open'); badge.classList.add('on');
+  });
+  function endDrag(commitIt){
+    if(!dragging) return; dragging=false;
+    ribbon.classList.remove('open'); badge.classList.remove('on'); orig.classList.remove('on');
+    if(commitIt && Math.abs(preview-beforeDrag)>=3){
+      lastFrom=beforeDrag; current=preview;
+      render(current,false); renderRecent();
+      showToast('Went to '+fmt(current)+' — “'+lineAt(current).text+'”');
+    } else {
+      render(beforeDrag,false); // dragged back to the dashed mark, or barely moved: cancel
+    }
+    if(reduced) scene.style.transform='none';
+  }
+  player.addEventListener('pointerup',function(){ endDrag(true); });
+  player.addEventListener('pointercancel',function(){ endDrag(false); });
+
+  document.getElementById('backBtn').addEventListener('click',function(){ seekTo(current-10); });
+  document.getElementById('fwdBtn').addEventListener('click',function(){ seekTo(current+10); });
+  var playBtn=document.getElementById('playBtn');
+  playBtn.addEventListener('click',function(){
+    playing=!playing;
+    document.getElementById('playIc').innerHTML=playing?'&#10073;&#10073;':'&#9654;';
+    document.getElementById('playLbl').textContent=playing?'Pause':'Play';
+  });
+  document.getElementById('resetBtn').addEventListener('click',function(){
+    dragging=false; current=START; lastFrom=START;
+    ribbon.classList.remove('open'); badge.classList.remove('on'); orig.classList.remove('on');
+    toast.classList.remove('show'); scene.style.transform='none';
+    render(current,false); renderRecent();
+  });
+
+  render(current,false); renderRecent();
+})();
+</script>
+</body>
+</html>
