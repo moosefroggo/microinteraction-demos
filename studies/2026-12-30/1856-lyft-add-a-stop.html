@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyft — Add a stop by bending the route</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --pink:#FF00BF; --ink:#11142b; --muted:#6b6f8a; --line:#e6e6ee;
+    --mapbg:#eef0ea; --road:#ffffff; --park:#dcebd2; --water:#cfe4f2;
+  }
+  body{ background:#d9d9de; font-family:-apple-system,"Helvetica Neue",Arial,sans-serif; color:var(--ink);
+        display:flex; flex-direction:column; align-items:center; padding:22px 0 30px; }
+  .frame{ width:390px; max-width:96vw; background:#fff; border-radius:44px; overflow:hidden;
+          box-shadow:0 18px 50px rgba(0,0,0,.28), 0 0 0 10px #17181c, 0 0 0 12px #3a3b40; position:relative; }
+  .notch{ position:absolute; top:10px; left:50%; transform:translateX(-50%); width:110px; height:26px;
+          background:#17181c; border-radius:14px; z-index:30; }
+  .status{ height:48px; display:flex; align-items:flex-end; justify-content:space-between;
+           padding:0 26px 4px; font-size:13px; font-weight:600; background:var(--mapbg); }
+  /* ---------- map ---------- */
+  .mapwrap{ position:relative; height:430px; background:var(--mapbg); overflow:hidden; touch-action:none; }
+  svg.map{ position:absolute; inset:0; width:100%; height:100%; }
+  .brand{ position:absolute; top:10px; left:16px; z-index:5; font-size:30px; font-weight:800;
+          font-style:italic; color:var(--pink); letter-spacing:-1.5px; pointer-events:none; }
+  .recenter{ position:absolute; right:14px; top:52px; z-index:5; width:40px; height:40px; border-radius:50%;
+             background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.22); border:0; font-size:18px; color:var(--ink); cursor:pointer; }
+  .hint{ position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:6; white-space:nowrap;
+         background:var(--ink); color:#fff; font-size:12.5px; font-weight:600; padding:8px 14px; border-radius:999px;
+         box-shadow:0 3px 10px rgba(0,0,0,.25); pointer-events:none; transition:opacity .25s; }
+  .hint.hide{ opacity:0; }
+  .place{ position:absolute; z-index:4; transform:translate(-50%,-100%); text-align:center; cursor:pointer;
+          background:none; border:0; font-family:inherit; }
+  .place .pin{ width:30px; height:30px; margin:0 auto; border-radius:50% 50% 50% 4px; transform:rotate(-45deg);
+               background:#fff; border:2px solid #c9cbd8; display:flex; align-items:center; justify-content:center;
+               transition:border-color .15s, background .15s; }
+  .place .pin span{ transform:rotate(45deg); font-size:14px; }
+  .place .lbl{ margin-top:5px; font-size:11px; font-weight:700; color:var(--ink); background:rgba(255,255,255,.92);
+               padding:2px 7px; border-radius:6px; box-shadow:0 1px 4px rgba(0,0,0,.15); white-space:nowrap; }
+  .place.near .pin{ border-color:var(--pink); background:#ffe6f9; }
+  .place.added .pin{ border-color:var(--pink); background:var(--pink); }
+  .place.added .pin span{ filter:grayscale(1) brightness(10); }
+  /* drag handle on the route */
+  #handle{ position:absolute; z-index:8; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%;
+           background:var(--pink); border:3px solid #fff; box-shadow:0 4px 14px rgba(0,0,0,.3); cursor:grab;
+           display:flex; align-items:center; justify-content:center; color:#fff; font-size:19px; font-weight:800;
+           touch-action:none; user-select:none; }
+  #handle:active{ cursor:grabbing; }
+  #handle.committed{ background:var(--ink); font-size:15px; }
+  #originGhost{ position:absolute; z-index:3; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%;
+                border:2.5px dashed #9a9db2; background:rgba(255,255,255,.65); display:none; pointer-events:none; }
+  /* ---------- sheet ---------- */
+  .sheet{ padding:16px 20px 26px; background:#fff; border-top:1px solid var(--line); }
+  .grab{ width:38px; height:4.5px; border-radius:3px; background:#d8d8e2; margin:0 auto 14px; }
+  .row{ display:flex; gap:13px; }
+  .rail{ display:flex; flex-direction:column; align-items:center; padding-top:5px; }
+  .dot{ width:11px; height:11px; border-radius:50%; background:var(--ink); flex:none; }
+  .dot.stopdot{ background:var(--pink); display:none; }
+  .sq{ width:11px; height:11px; background:var(--pink); flex:none; }
+  .bar{ width:2.5px; flex:1; background:#cfd0dd; margin:3px 0; min-height:14px; }
+  .bar.stopbar{ display:none; }
+  .fields{ flex:1; }
+  .field{ padding:2px 0 10px; }
+  .field + .field{ border-top:1px solid var(--line); padding-top:10px; }
+  .field .a{ font-size:16.5px; font-weight:600; }
+  .field .b{ font-size:13px; color:var(--muted); margin-top:1px; }
+  #stopField{ display:none; }
+  #stopField .a{ color:#c4009a; }
+  .meta{ display:flex; align-items:center; gap:10px; margin-top:14px; }
+  .car{ font-size:24px; }
+  .meta .t1{ font-size:16px; font-weight:700; }
+  .meta .t2{ font-size:13px; color:var(--muted); }
+  .meta .price{ margin-left:auto; text-align:right; }
+  .meta .price .p1{ font-size:16px; font-weight:700; }
+  .meta .price .p2{ font-size:12.5px; color:var(--muted); }
+  #delta{ color:#c4009a; font-weight:700; }
+  .preview{ display:none; margin-top:12px; background:#fff0fc; border:1.5px solid var(--pink); border-radius:12px;
+            padding:10px 13px; font-size:14px; }
+  .preview b{ font-weight:700; }
+  .cta{ margin-top:16px; width:100%; border:0; border-radius:999px; background:var(--pink); color:#fff;
+        font-size:17px; font-weight:700; padding:15px 0; cursor:pointer; font-family:inherit; }
+  .cta:active{ background:#d600a5; }
+  .actions{ display:flex; gap:10px; margin-top:10px; }
+  .ghostbtn{ flex:1; border:1.5px solid #cfd0dd; background:#fff; color:var(--ink); border-radius:999px;
+             font-size:14.5px; font-weight:600; padding:10px 0; cursor:pointer; font-family:inherit; display:none; }
+  .controls{ margin-top:14px; display:flex; justify-content:center; }
+  .reset{ border:0; background:none; color:var(--muted); font-size:13.5px; font-weight:600; cursor:pointer;
+          text-decoration:underline; font-family:inherit; }
+  .homebar{ width:130px; height:4.5px; border-radius:3px; background:#17181c; margin:14px auto 7px; }
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; animation:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="frame" id="frame">
+  <div class="notch"></div>
+  <div class="status"><span>6:56</span><span>&#128246;&nbsp; 5G&nbsp; &#128267;</span></div>
+
+  <div class="mapwrap" id="mapwrap">
+    <svg class="map" viewBox="0 0 390 430" preserveAspectRatio="none" aria-hidden="true">
+      <!-- park + water -->
+      <rect x="0" y="0" width="390" height="430" fill="#eef0ea"/>
+      <rect x="252" y="0" width="138" height="120" fill="#dcebd2" rx="18"/>
+      <path d="M0,352 Q110,330 190,368 T390,392 L390,430 L0,430 Z" fill="#cfe4f2"/>
+      <!-- roads -->
+      <g stroke="#ffffff" stroke-width="17" fill="none">
+        <path d="M-10,86 H400"/><path d="M-10,196 H400"/><path d="M-10,300 H400"/>
+        <path d="M64,-10 V440"/><path d="M168,-10 V440"/><path d="M282,-10 V440"/>
+      </g>
+      <g stroke="#dcdde4" stroke-width="1.6" fill="none">
+        <path d="M-10,86 H400"/><path d="M-10,196 H400"/><path d="M-10,300 H400"/>
+        <path d="M64,-10 V440"/><path d="M168,-10 V440"/><path d="M282,-10 V440"/>
+      </g>
+      <g font-family="inherit" font-size="10.5" fill="#9a9db2" font-weight="600">
+        <text x="72" y="80">5th St</text><text x="176" y="190">4th St</text>
+        <text x="290" y="294">6th St</text><text x="14" y="344">Riverside Dr</text>
+      </g>
+      <!-- original route (dashed, shown while bending / after commit) -->
+      <path id="origRoute" d="M64,300 L168,196 L282,86" fill="none" stroke="#9a9db2" stroke-width="4"
+            stroke-dasharray="2 9" stroke-linecap="round" opacity="0"/>
+      <!-- live route -->
+      <path id="routeShadow" d="M64,300 L168,196 L282,86" fill="none" stroke="rgba(17,20,43,.18)" stroke-width="11" stroke-linejoin="round"/>
+      <path id="route" d="M64,300 L168,196 L282,86" fill="none" stroke="#11142b" stroke-width="6.5" stroke-linejoin="round"/>
+      <!-- endpoints -->
+      <circle cx="64" cy="300" r="9" fill="#11142b" stroke="#fff" stroke-width="3"/>
+      <rect x="273" y="77" width="18" height="18" rx="3" fill="#FF00BF" stroke="#fff" stroke-width="3"/>
+    </svg>
+
+    <div class="brand">lyft</div>
+    <button class="recenter" id="recenter" aria-label="Re-center map">&#10146;</button>
+
+    <button class="place" data-place="coffee" style="left:104px; top:238px;">
+      <div class="pin"><span>&#9749;</span></div><div class="lbl">Blue Bottle</div>
+    </button>
+    <button class="place" data-place="pharmacy" style="left:238px; top:158px;">
+      <div class="pin"><span>&#10010;</span></div><div class="lbl">CVS Pharmacy</div>
+    </button>
+    <button class="place" data-place="flowers" style="left:322px; top:238px;">
+      <div class="pin"><span>&#10047;</span></div><div class="lbl">Poppy Florist</div>
+    </button>
+
+    <div id="originGhost"></div>
+    <div id="handle" title="Drag the route to add a stop">+</div>
+    <div class="hint" id="hint">Drag the pink point on the route to add a stop</div>
+  </div>
+
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="row">
+      <div class="rail">
+        <div class="dot"></div><div class="bar"></div>
+        <div class="dot stopdot" id="stopDot"></div><div class="bar stopbar" id="stopBar"></div>
+        <div class="sq"></div>
+      </div>
+      <div class="fields">
+        <div class="field"><div class="a">Maple Ave</div><div class="b">Pickup</div></div>
+        <div class="field" id="stopField"><div class="a" id="stopName">Stop</div><div class="b" id="stopAddr">Stop &middot; driver waits 3 min</div></div>
+        <div class="field"><div class="a">Downtown Station</div><div class="b">Drop-off</div></div>
+      </div>
+    </div>
+
+    <div class="preview" id="preview"></div>
+
+    <div class="meta">
+      <div class="car">&#128663;</div>
+      <div>
+        <div class="t1">Lyft &middot; <span id="eta">18 min</span></div>
+        <div class="t2">4 seats &middot; arrives 7:14 PM</div>
+      </div>
+      <div class="price">
+        <div class="p1" id="price">$24.50</div>
+        <div class="p2" id="delta">&nbsp;</div>
+      </div>
+    </div>
+
+    <button class="cta" id="cta">Request Lyft</button>
+    <div class="actions">
+      <button class="ghostbtn" id="undo">Undo stop</button>
+    </div>
+    <div class="controls"><button class="reset" id="reset">Reset / replay</button></div>
+    <div class="homebar"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var wrap = document.getElementById('mapwrap');
+  var handle = document.getElementById('handle');
+  var ghost = document.getElementById('originGhost');
+  var route = document.getElementById('route');
+  var routeShadow = document.getElementById('routeShadow');
+  var origRoute = document.getElementById('origRoute');
+  var hint = document.getElementById('hint');
+  var preview = document.getElementById('preview');
+  var etaEl = document.getElementById('eta');
+  var priceEl = document.getElementById('price');
+  var deltaEl = document.getElementById('delta');
+  var stopField = document.getElementById('stopField');
+  var stopName = document.getElementById('stopName');
+  var stopAddr = document.getElementById('stopAddr');
+  var stopDot = document.getElementById('stopDot');
+  var stopBar = document.getElementById('stopBar');
+  var undoBtn = document.getElementById('undo');
+  var cta = document.getElementById('cta');
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var A = {x:64, y:300}, B = {x:282, y:86};           // pickup, drop-off (map coords)
+  var HOME = {x:168, y:196};                          // handle rest point: route midpoint
+  var BASE = {mins:18, price:24.50};
+  var PLACES = {
+    coffee:   {x:104, y:206, name:'Blue Bottle',  addr:'5th St',       addMin:3, addPrice:1.80},
+    pharmacy: {x:238, y:126, name:'CVS Pharmacy', addr:'4th St',       addMin:4, addPrice:2.30},
+    flowers:  {x:322, y:206, name:'Poppy Florist',addr:'6th St',       addMin:6, addPrice:3.60}
+  };
+  var SNAP = 46;
+  var state = 'idle';            // idle | dragging | committed
+  var committedKey = null;
+  var pos = {x:HOME.x, y:HOME.y};
+  var nearKey = null;
+  var dragId = null;
+
+  function placeEls(){ return wrap.querySelectorAll('.place'); }
+  function money(n){ return '$' + n.toFixed(2); }
+
+  function pathThrough(p){
+    // slight curve through the bend point so the route reads as a road, not a kink
+    var mx = (A.x + p.x)/2, my = (A.y + p.y)/2, nx = (p.x + B.x)/2, ny = (p.y + B.y)/2;
+    return 'M'+A.x+','+A.y+' Q'+mx+','+my+' '+p.x+','+p.y+' Q'+nx+','+ny+' '+B.x+','+B.y;
+  }
+  function draw(){
+    handle.style.left = pos.x + 'px';
+    handle.style.top  = pos.y + 'px';
+    var d = (state==='idle') ? pathThrough(HOME) : pathThrough(pos);
+    route.setAttribute('d', d); routeShadow.setAttribute('d', d);
+  }
+  function nearestPlace(p){
+    var best=null, bd=1e9;
+    for (var k in PLACES){ var pl=PLACES[k];
+      var d=Math.hypot(p.x-pl.x, p.y-pl.y); if(d<bd){bd=d;best=k;} }
+    return bd<=SNAP ? best : null;
+  }
+  function showPreview(key){
+    var els = placeEls();
+    for (var i=0;i<els.length;i++) els[i].classList.toggle('near', els[i].getAttribute('data-place')===key);
+    if (!key){ preview.style.display='none'; etaEl.textContent = BASE.mins+' min'; priceEl.textContent = money(BASE.price); deltaEl.innerHTML='&nbsp;'; return; }
+    var pl = PLACES[key];
+    preview.style.display='block';
+    preview.innerHTML = 'Stop at <b>'+pl.name+'</b> &middot; +'+pl.addMin+' min &middot; +'+money(pl.addPrice)+' &mdash; release to add it';
+    etaEl.textContent = (BASE.mins+pl.addMin)+' min';
+    priceEl.textContent = money(BASE.price+pl.addPrice);
+    deltaEl.textContent = '+'+money(pl.addPrice);
+  }
+  function commit(key){
+    var pl = PLACES[key];
+    committedKey = key; state='committed';
+    pos = {x:pl.x, y:pl.y};
+    handle.textContent = '1'; handle.classList.add('committed');
+    ghost.style.display='none'; origRoute.setAttribute('opacity','0.55');
+    stopField.style.display='block'; stopDot.style.display='block'; stopBar.style.display='block';
+    stopName.textContent = pl.name;
+    stopAddr.textContent = pl.addr+' \u00B7 driver waits 3 min';
+    preview.style.display='block';
+    preview.innerHTML = 'Stop added: <b>'+pl.name+'</b> &middot; +'+pl.addMin+' min &middot; +'+money(pl.addPrice);
+    etaEl.textContent = (BASE.mins+pl.addMin)+' min';
+    priceEl.textContent = money(BASE.price+pl.addPrice);
+    deltaEl.textContent = '+'+money(pl.addPrice);
+    cta.textContent = 'Request Lyft \u00B7 1 stop';
+    undoBtn.style.display='block';
+    var els = placeEls();
+    for (var i=0;i<els.length;i++){ els[i].classList.remove('near'); els[i].classList.toggle('added', els[i].getAttribute('data-place')===key); }
+    draw();
+  }
+  function uncommit(){
+    committedKey=null; state='idle'; pos={x:HOME.x,y:HOME.y}; nearKey=null;
+    handle.textContent='+'; handle.classList.remove('committed');
+    ghost.style.display='none'; origRoute.setAttribute('opacity','0');
+    stopField.style.display='none'; stopDot.style.display='none'; stopBar.style.display='none';
+    preview.style.display='none';
+    etaEl.textContent = BASE.mins+' min'; priceEl.textContent = money(BASE.price); deltaEl.innerHTML='&nbsp;';
+    cta.textContent='Request Lyft'; undoBtn.style.display='none';
+    var els = placeEls();
+    for (var i=0;i<els.length;i++) els[i].classList.remove('added','near');
+    draw();
+  }
+  function springBack(){
+    // release with no stop in range: the bent route springs back to the direct line
+    var from = {x:pos.x, y:pos.y};
+    state='idle'; nearKey=null; showPreview(null);
+    ghost.style.display='none'; origRoute.setAttribute('opacity','0');
+    if (reduced){ pos={x:HOME.x,y:HOME.y}; draw(); return; }
+    var t0 = performance.now(), dur=340;
+    (function step(t){
+      var k = Math.min(1,(t-t0)/dur), e = 1-Math.pow(1-k,3);
+      // a little overshoot past the line, then settle — the route was stretched, it recoils
+      var s = e + Math.sin(k*Math.PI)*0.06*(1-k);
+      pos = { x: from.x + (HOME.x-from.x)*s, y: from.y + (HOME.y-from.y)*s };
+      draw();
+      if (k<1) requestAnimationFrame(step); else { pos={x:HOME.x,y:HOME.y}; draw(); }
+    })(t0);
+  }
+  function toMap(e){
+    var r = wrap.getBoundingClientRect();
+    return { x:(e.clientX-r.left)*(390/r.width), y:(e.clientY-r.top)*(430/r.height) };
+  }
+  handle.addEventListener('pointerdown', function(e){
+    e.preventDefault();
+    dragId = e.pointerId; handle.setPointerCapture(dragId);
+    if (state==='committed'){ /* dragging a set stop: pick it back up to move or cancel it */ uncommitSoft(); }
+    state='dragging';
+    hint.classList.add('hide');
+    ghost.style.left = HOME.x+'px'; ghost.style.top = HOME.y+'px'; ghost.style.display='block';
+    origRoute.setAttribute('opacity','0.55');
+  });
+  function uncommitSoft(){
+    committedKey=null;
+    stopField.style.display='none'; stopDot.style.display='none'; stopBar.style.display='none';
+    cta.textContent='Request Lyft'; undoBtn.style.display='none';
+    handle.textContent='+'; handle.classList.remove('committed');
+    var els = placeEls();
+    for (var i=0;i<els.length;i++) els[i].classList.remove('added');
+  }
+  handle.addEventListener('pointermove', function(e){
+    if (state!=='dragging' || e.pointerId!==dragId) return;
+    pos = toMap(e);
+    pos.x = Math.max(24, Math.min(366, pos.x));
+    pos.y = Math.max(24, Math.min(406, pos.y));
+    nearKey = nearestPlace(pos);
+    if (nearKey){ var pl=PLACES[nearKey]; pos={x:pl.x,y:pl.y}; }  // magnet: the route wants the stop
+    draw(); showPreview(nearKey);
+  });
+  function endDrag(e){
+    if (state!=='dragging' || e.pointerId!==dragId) return;
+    dragId=null;
+    if (nearKey) commit(nearKey); else springBack();
+  }
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('pointercancel', endDrag);
+
+  // tap / keyboard-friendly alternative: tapping a place adds it as the stop
+  var els = placeEls();
+  for (var i=0;i<els.length;i++){
+    els[i].addEventListener('click', function(){
+      var k = this.getAttribute('data-place');
+      hint.classList.add('hide');
+      if (committedKey===k) uncommit(); else commit(k);
+    });
+  }
+  undoBtn.addEventListener('click', uncommit);
+  document.getElementById('reset').addEventListener('click', function(){ uncommit(); hint.classList.remove('hide'); });
+  document.getElementById('recenter').addEventListener('click', function(){ /* map is fixed in this study */ });
+  cta.addEventListener('click', function(){
+    var old = cta.textContent;
+    cta.textContent = committedKey ? 'Lyft requested \u00B7 1 stop' : 'Lyft requested';
+    setTimeout(function(){ cta.textContent = old; }, 1400);
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
