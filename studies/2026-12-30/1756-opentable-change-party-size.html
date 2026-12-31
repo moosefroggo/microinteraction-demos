@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenTable — Change party size</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{--red:#da3743;--ink:#2d333f;--muted:#6f737b;--line:#e1e3e6;--bg:#f1f2f4;--ok:#247a3d}
+  body{font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;background:#dfe1e4;color:var(--ink);display:flex;flex-direction:column;align-items:center;padding:22px 10px 34px}
+  .phone{width:390px;max-width:96vw;background:#fff;border-radius:44px;box-shadow:0 18px 50px rgba(0,0,0,.28),0 0 0 10px #111,0 0 0 12px #3a3a3c;overflow:hidden}
+  .notch{height:30px;display:flex;justify-content:center;align-items:flex-start}
+  .notch i{display:block;width:112px;height:22px;background:#111;border-radius:0 0 14px 14px}
+  .status{display:flex;justify-content:space-between;padding:2px 26px 6px;font-size:13px;font-weight:600}
+  header{display:flex;align-items:center;gap:10px;padding:10px 18px 12px;border-bottom:1px solid var(--line)}
+  .logo{width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800}
+  header b{font-size:17px;letter-spacing:-.2px}
+  header span{margin-left:auto;font-size:13px;color:var(--muted)}
+  .hero{height:118px;background:linear-gradient(120deg,#5a3b2a,#8a5a36 55%,#c98d54);position:relative}
+  .hero:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 78% 20%,rgba(255,220,170,.5),transparent 45%)}
+  .hero h1{position:absolute;left:18px;bottom:12px;color:#fff;font-size:24px;letter-spacing:-.4px;z-index:1}
+  .hero p{position:absolute;left:18px;bottom:-18px;z-index:1}
+  .body{padding:16px 18px 20px}
+  .confirmed{display:flex;gap:8px;align-items:center;color:var(--ok);font-weight:700;font-size:14px}
+  .confirmed .tick{width:20px;height:20px;border-radius:50%;background:var(--ok);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px}
+  .sub{color:var(--muted);font-size:13px;margin:5px 0 14px 28px}
+  .row{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+  .row .k{color:var(--muted)} .row .v{font-weight:600}
+  .partyHead{display:flex;justify-content:space-between;align-items:baseline;padding:14px 0 2px;border-top:1px solid var(--line)}
+  .partyHead .k{color:var(--muted);font-size:15px}
+  #countLabel{font-size:17px;font-weight:700}
+  #countLabel em{font-style:normal;color:var(--red)}
+  .hint{font-size:12.5px;color:var(--muted);margin:2px 0 6px}
+  /* table stage */
+  #stage{position:relative;height:212px;border-radius:16px;background:#faf7f2;border:1px solid var(--line);touch-action:none;cursor:grab;outline:none}
+  #stage:focus-visible{box-shadow:0 0 0 3px rgba(218,55,67,.45)}
+  #stage.drag{cursor:grabbing;border-color:#d8c9b8}
+  .table{position:absolute;left:50%;top:50%;width:172px;height:104px;transform:translate(-50%,-50%);background:linear-gradient(180deg,#a9743f,#96622f);border-radius:50%;box-shadow:inset 0 0 0 6px rgba(255,255,255,.14),0 8px 18px rgba(90,50,10,.25)}
+  .table:after{content:"";position:absolute;inset:26px 44px;background:rgba(255,255,255,.16);border-radius:50%}
+  .seat{position:absolute;width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #c9cdd2;display:flex;align-items:center;justify-content:center;font-size:15px;color:#b7bcc2;transition:background .16s,border-color .16s,color .16s,transform .16s;transform:translate(-50%,-50%) scale(.92)}
+  .seat.on{background:var(--red);border-color:var(--red);color:#fff;transform:translate(-50%,-50%) scale(1)}
+  .seat.ghost{background:transparent;border-style:dashed;border-color:#9aa0a8;color:transparent}
+  .seat.nope{border-color:#d8a1a5;color:#d8a1a5;background:#fdf0f0}
+  #liveLine{margin-top:10px;min-height:40px;text-align:center}
+  #liveMain{font-size:15px;font-weight:700}
+  #liveSub{font-size:13px;color:var(--muted);margin-top:2px}
+  #liveLine.warn #liveMain{color:var(--red)}
+  .orig{font-size:12px;color:var(--muted);text-align:center;margin-top:2px}
+  .actions{display:flex;gap:10px;margin-top:12px}
+  button{flex:1;border:0;border-radius:10px;padding:13px;font-size:15px;font-weight:700;cursor:pointer}
+  #undoBtn{background:#fff;border:1.5px solid var(--ink);color:var(--ink);display:none}
+  #resetBtn{background:var(--red);color:#fff;flex:0 0 108px}
+  .note{border-top:1px solid var(--line);margin-top:16px;padding-top:12px;font-size:13px;color:var(--muted);line-height:1.45}
+  .home{height:5px;width:134px;background:#111;border-radius:3px;margin:10px auto 8px}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="phone" role="application" aria-label="OpenTable reservation prototype">
+  <div class="notch"><i></i></div>
+  <div class="status"><span>5:56</span><span>5G&nbsp;&nbsp;▰▰▰</span></div>
+  <header><div class="logo">●</div><b>OpenTable</b><span>Reservations</span></header>
+  <div class="hero"><h1>Ember &amp; Oak</h1></div>
+  <div class="body">
+    <div class="confirmed"><span class="tick">✓</span><span id="confirmText">Reservation confirmed</span></div>
+    <p class="sub">Confirmation 48291 · Austin, TX</p>
+
+    <div class="row"><span class="k">Date</span><span class="v">Fri, Jan 2</span></div>
+    <div class="row"><span class="k">Time</span><span class="v">7:00 PM</span></div>
+
+    <div class="partyHead"><span class="k">Party size</span><span id="countLabel">Party of <em>4</em></span></div>
+    <p class="hint">Drag sideways on the table to add or remove seats.</p>
+
+    <div id="stage" tabindex="0" role="slider" aria-label="Party size" aria-valuemin="2" aria-valuemax="8" aria-valuenow="4" aria-valuetext="Party of 4">
+      <div class="table"></div>
+      <!-- seats injected by JS -->
+    </div>
+
+    <div id="liveLine"><div id="liveMain">Dining room table · held for 7:00 PM</div><div id="liveSub">No re-booking needed</div></div>
+    <p class="orig" id="origLine">Dashed seats mark your original party of 4</p>
+
+    <div class="actions">
+      <button id="undoBtn">Undo</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+
+    <div class="row" style="margin-top:16px"><span class="k">Occasion</span><span class="v">None</span></div>
+    <div class="row"><span class="k">Special request</span><span class="v">Quiet corner</span></div>
+    <p class="note">Seating and the 7:00 PM hold update as you drag, before anything changes. Let go back at 4 and nothing changes.</p>
+  </div>
+  <div class="home"></div>
+</div>
+
+<script>
+(function(){
+  var ORIGINAL=4, MIN=2, MAX=8, PX_PER_SEAT=38;
+  var stage=document.getElementById('stage'),
+      countLabel=document.getElementById('countLabel'),
+      liveLine=document.getElementById('liveLine'),
+      liveMain=document.getElementById('liveMain'),
+      liveSub=document.getElementById('liveSub'),
+      undoBtn=document.getElementById('undoBtn'),
+      resetBtn=document.getElementById('resetBtn'),
+      confirmText=document.getElementById('confirmText'),
+      origLine=document.getElementById('origLine');
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 8 seat positions around the oval table (percent of stage)
+  var pos=[[32,18],[50,10],[68,18],[86,50],[68,82],[50,90],[32,82],[14,50]];
+  var seats=pos.map(function(p){
+    var s=document.createElement('div'); s.className='seat'; s.textContent='♟';
+    s.style.left=p[0]+'%'; s.style.top=p[1]+'%'; stage.appendChild(s); return s;
+  });
+
+  var committed=ORIGINAL, preview=ORIGINAL, dragging=false, startX=0, startCount=ORIGINAL;
+
+  function info(n){
+    if(n<=2) return {main:'Counter seats for '+n+' · held for 7:00 PM', sub:'No re-booking needed', warn:false};
+    if(n<=4) return {main:'Dining room table · held for 7:00 PM', sub:'No re-booking needed', warn:false};
+    if(n<=6) return {main:'Booth for '+n+' · held for 7:00 PM', sub:'No re-booking needed', warn:false};
+    if(n===7) return {main:'Patio table for 7 · held for 7:00 PM', sub:'Dining room is full at this size', warn:false};
+    return {main:'8 can\u2019t be seated at 7:00 PM', sub:'The restaurant asks large parties to call', warn:true};
+  }
+  function render(n, isPreview){
+    preview=n;
+    countLabel.innerHTML='Party of <em>'+n+'</em>'+(isPreview&&n===ORIGINAL?' · original':'');
+    seats.forEach(function(s,i){
+      s.classList.remove('on','ghost','nope');
+      if(i<n){ s.classList.add(info(n).warn?'nope':'on'); }
+      else if(i<ORIGINAL && committed===ORIGINAL){ s.classList.add('ghost'); }
+    });
+    var inf=info(n);
+    liveMain.textContent = isPreview ? inf.main : inf.main;
+    liveSub.textContent = isPreview && n===ORIGINAL ? 'Let go here and nothing changes' : inf.sub;
+    liveLine.classList.toggle('warn', inf.warn);
+    stage.setAttribute('aria-valuenow', n);
+    stage.setAttribute('aria-valuetext','Party of '+n);
+  }
+  function commit(n){
+    if(n===ORIGINAL){ render(ORIGINAL,false); confirmText.textContent='Reservation confirmed'; undoBtn.style.display='none'; origLine.textContent='Dashed seats mark your original party of 4'; return; }
+    if(info(n).warn){
+      // unavailable size: spring back to the committed size, nothing changes
+      render(committed,false);
+      liveMain.textContent='Kept party of '+committed;
+      liveSub.textContent='8 can\u2019t be seated at 7:00 PM — nothing changed';
+      liveLine.classList.add('warn');
+      if(!reduced){ stage.animate([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:220}); }
+      return;
+    }
+    committed=n; render(n,false);
+    confirmText.textContent='Updated · party of '+n;
+    undoBtn.style.display='block';
+    origLine.textContent='Changed from party of '+ORIGINAL+' · Undo brings it back';
+  }
+  function pointerX(e){ return e.touches? e.touches[0].clientX : e.clientX; }
+  function onDown(e){ dragging=true; startX=pointerX(e); startCount=committed; stage.classList.add('drag'); e.preventDefault(); }
+  function onMove(e){
+    if(!dragging) return;
+    var dx=pointerX(e)-startX;
+    var n=Math.max(MIN, Math.min(MAX, startCount + Math.round(dx/PX_PER_SEAT)));
+    if(n!==preview) render(n,true);
+  }
+  function onUp(){
+    if(!dragging) return; dragging=false; stage.classList.remove('drag');
+    commit(preview);
+  }
+  stage.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  stage.addEventListener('keydown', function(e){
+    if(e.key==='ArrowRight'||e.key==='ArrowUp'){ commit(Math.min(MAX, committed+1)); e.preventDefault(); }
+    if(e.key==='ArrowLeft'||e.key==='ArrowDown'){ var n=Math.max(MIN, committed-1); if(info(n).warn){} commit(n); e.preventDefault(); }
+    if(e.key==='Escape'){ render(committed,false); }
+  });
+  undoBtn.addEventListener('click', function(){ committed=ORIGINAL; commit(ORIGINAL); render(ORIGINAL,false); liveMain.textContent='Dining room table · held for 7:00 PM'; liveSub.textContent='Back to your original party of 4'; });
+  resetBtn.addEventListener('click', function(){ committed=ORIGINAL; render(ORIGINAL,false); confirmText.textContent='Reservation confirmed'; undoBtn.style.display='none'; origLine.textContent='Dashed seats mark your original party of 4'; liveMain.textContent='Dining room table · held for 7:00 PM'; liveSub.textContent='No re-booking needed'; liveLine.classList.remove('warn'); });
+  render(ORIGINAL,false);
+})();
+</script>
+</body>
+</html>
