@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robinhood — Set a limit price</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --green:#00c805; --green-dark:#00a804; --ink:#000; --grey:#6a7278; --line:#e4e7e9;
+    --fill:#f5f8fa; --red:#ff5000;
+  }
+  body{ background:#dfe3e6; font-family:-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif; color:var(--ink);
+        display:flex; flex-direction:column; align-items:center; padding:28px 12px 40px; }
+  /* phone frame */
+  .phone{ width:390px; max-width:96vw; background:#000; border-radius:54px; padding:11px;
+          box-shadow:0 24px 60px rgba(0,0,0,.35), inset 0 0 0 2px #3a3a3c; }
+  .screen{ background:#fff; border-radius:44px; overflow:hidden; height:780px; display:flex; flex-direction:column; position:relative; }
+  .island{ position:absolute; top:10px; left:50%; transform:translateX(-50%); width:112px; height:30px; background:#000; border-radius:16px; z-index:5; }
+  .statusbar{ display:flex; justify-content:space-between; padding:14px 28px 2px; font-size:14px; font-weight:600; }
+  .statusbar .icons{ letter-spacing:2px; font-size:12px; }
+  /* header */
+  .topbar{ display:flex; align-items:center; justify-content:space-between; padding:10px 20px 0; }
+  .topbar .back{ font-size:22px; font-weight:300; }
+  .topbar .ticker{ font-weight:700; font-size:15px; }
+  .topbar .star{ font-size:19px; color:var(--ink); }
+  .name{ padding:8px 20px 0; font-size:15px; color:var(--ink); }
+  .price{ padding:2px 20px 0; font-size:32px; font-weight:700; letter-spacing:-.5px; }
+  .change{ padding:2px 20px 0; font-size:14px; color:var(--grey); }
+  .change b{ color:var(--green-dark); font-weight:600; }
+  /* chart */
+  .chartwrap{ position:relative; margin:14px 0 0; height:218px; touch-action:none; cursor:grab; }
+  .chartwrap.dragging{ cursor:grabbing; }
+  svg.chart{ width:100%; height:100%; display:block; }
+  .marketline{ position:absolute; left:0; right:0; border-top:1.5px dashed #b6bcc0; pointer-events:none; }
+  .marketlab{ position:absolute; right:12px; transform:translateY(-50%); font-size:11px; color:var(--grey); background:#fff; padding:0 3px; pointer-events:none; }
+  .limitline{ position:absolute; left:0; right:0; border-top:2px solid var(--green); pointer-events:none; opacity:0; }
+  .limitline.on{ opacity:1; }
+  .limitline.above{ border-top-color:var(--red); }
+  .handle{ position:absolute; right:14px; width:44px; height:44px; margin-top:-22px; border-radius:50%;
+           background:var(--green); color:#fff; display:none; align-items:center; justify-content:center;
+           font-size:17px; font-weight:700; box-shadow:0 3px 10px rgba(0,0,0,.25); touch-action:none; cursor:grab; z-index:3; }
+  .handle.on{ display:flex; }
+  .handle.above{ background:var(--red); }
+  .handle.grabbed{ transform:scale(1.18); cursor:grabbing; }
+  .bubble{ position:absolute; right:66px; transform:translateY(-50%); background:#000; color:#fff; border-radius:10px;
+           padding:7px 10px; font-size:15px; font-weight:700; white-space:nowrap; display:none; z-index:3; pointer-events:none; }
+  .bubble.on{ display:block; }
+  .bubble small{ display:block; font-size:11px; font-weight:500; color:#c8cdd1; }
+  .bubble small.warn{ color:#ffb59d; }
+  /* ranges */
+  .ranges{ display:flex; gap:4px; padding:8px 16px 0; }
+  .ranges button{ flex:1; border:0; background:none; font:inherit; font-size:13px; font-weight:600; color:var(--grey);
+                  padding:6px 0; border-radius:8px; cursor:pointer; }
+  .ranges button.sel{ color:var(--green-dark); background:#e9fbe9; }
+  .hint{ padding:10px 20px 0; font-size:13px; color:var(--grey); min-height:18px; }
+  .hint strong{ color:var(--ink); font-weight:600; }
+  /* order card */
+  .card{ margin:10px 16px 0; border-top:1px solid var(--line); padding-top:6px; }
+  .row{ display:flex; align-items:center; justify-content:space-between; padding:9px 4px; font-size:15px; border-bottom:1px solid var(--line); }
+  .row .k{ color:var(--grey); }
+  .row .v{ font-weight:600; font-variant-numeric:tabular-nums; }
+  .row .v.limit{ color:var(--green-dark); }
+  .row .v.above{ color:var(--red); }
+  .stepper{ display:flex; align-items:center; gap:14px; }
+  .stepper button{ width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:#fff; font-size:17px; cursor:pointer; line-height:1; }
+  .stepper button:active{ background:var(--fill); }
+  /* actions */
+  .actions{ margin-top:auto; padding:12px 16px 6px; }
+  .subrow{ display:flex; justify-content:space-between; align-items:center; padding:0 4px 10px; }
+  .linkbtn{ border:0; background:none; font:inherit; font-size:14px; font-weight:600; color:var(--green-dark); cursor:pointer; visibility:hidden; }
+  .linkbtn.on{ visibility:visible; }
+  .resetbtn{ border:0; background:none; font:inherit; font-size:14px; font-weight:600; color:var(--grey); cursor:pointer; }
+  .primary{ width:100%; border:0; border-radius:26px; background:var(--green); color:#fff; font:inherit; font-size:16px; font-weight:700; padding:15px 0; cursor:pointer; }
+  .primary:active{ background:var(--green-dark); }
+  .primary.placed{ background:#000; }
+  .placednote{ text-align:center; font-size:13px; color:var(--grey); padding-top:9px; min-height:16px; }
+  .homebar{ width:134px; height:5px; border-radius:3px; background:#000; margin:8px auto 6px; }
+  @media (prefers-reduced-motion: no-preference){
+    .limitline, .handle{ transition:top .18s ease; }
+    .chartwrap.dragging .limitline, .chartwrap.dragging .handle{ transition:none; }
+    .handle{ transition:top .18s ease, transform .12s ease; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; animation:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen">
+    <div class="island"></div>
+    <div class="statusbar"><span>8:56</span><span class="icons">5G ▂▄▆</span></div>
+
+    <div class="topbar"><span class="back">‹</span><span class="ticker">LUMN</span><span class="star">☆</span></div>
+    <div class="name">Lumen Systems</div>
+    <div class="price" id="mktPrice">$142.38</div>
+    <div class="change"><b>+$3.12 (2.24%)</b> Today</div>
+
+    <div class="chartwrap" id="chart" aria-label="Price chart. Drag to set a limit price.">
+      <svg class="chart" viewBox="0 0 390 218" preserveAspectRatio="none" aria-hidden="true">
+        <path id="chartPath" d="M0,150 L30,142 L60,148 L90,128 L120,134 L150,112 L180,120 L210,98 L240,106 L270,88 L300,95 L330,78 L360,84 L390,70"
+              fill="none" stroke="#00c805" stroke-width="2"/>
+        <path id="chartFill" d="M0,150 L30,142 L60,148 L90,128 L120,134 L150,112 L180,120 L210,98 L240,106 L270,88 L300,95 L330,78 L360,84 L390,70 L390,218 L0,218 Z"
+              fill="#00c805" opacity="0.07" stroke="none"/>
+      </svg>
+      <div class="marketline" id="marketLine"></div>
+      <div class="marketlab" id="marketLab">$142.38</div>
+      <div class="limitline" id="limitLine"></div>
+      <div class="bubble" id="bubble"></div>
+      <div class="handle" id="handle" tabindex="0" role="slider" aria-label="Limit price"
+           aria-valuemin="128" aria-valuemax="156" aria-valuenow="142.38">$</div>
+    </div>
+
+    <div class="ranges" id="ranges">
+      <button data-r="1D" class="sel">1D</button><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="1Y">1Y</button>
+    </div>
+
+    <div class="hint" id="hint">Drag on the chart to set a limit price.</div>
+
+    <div class="card">
+      <div class="row"><span class="k">Order type</span><span class="v" id="typeVal">Market</span></div>
+      <div class="row"><span class="k">Limit price</span><span class="v" id="limitVal">—</span></div>
+      <div class="row"><span class="k">Shares</span>
+        <span class="stepper"><button id="shMinus" aria-label="Fewer shares">−</button><span class="v" id="shVal">10</span><button id="shPlus" aria-label="More shares">+</button></span>
+      </div>
+      <div class="row"><span class="k">Estimated total</span><span class="v" id="totalVal">$1,423.80</span></div>
+    </div>
+
+    <div class="actions">
+      <div class="subrow">
+        <button class="linkbtn" id="undoBtn">Undo — back to market</button>
+        <button class="resetbtn" id="resetBtn">Reset</button>
+      </div>
+      <button class="primary" id="reviewBtn">Review market order</button>
+      <div class="placednote" id="placedNote"></div>
+      <div class="homebar"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var MARKET = 142.38, MIN = 128, MAX = 156, SNAP = 0.25;
+  var chart = document.getElementById('chart'),
+      limitLine = document.getElementById('limitLine'),
+      marketLine = document.getElementById('marketLine'),
+      marketLab = document.getElementById('marketLab'),
+      handle = document.getElementById('handle'),
+      bubble = document.getElementById('bubble'),
+      hint = document.getElementById('hint'),
+      typeVal = document.getElementById('typeVal'),
+      limitVal = document.getElementById('limitVal'),
+      totalVal = document.getElementById('totalVal'),
+      shVal = document.getElementById('shVal'),
+      undoBtn = document.getElementById('undoBtn'),
+      resetBtn = document.getElementById('resetBtn'),
+      reviewBtn = document.getElementById('reviewBtn'),
+      placedNote = document.getElementById('placedNote');
+
+  var shares = 10;
+  var committed = null;      // committed limit price, or null = market order
+  var dragPrice = null;      // live price while dragging
+  var dragging = false;
+  var placed = false;
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function yFor(price){ var h = chart.clientHeight; return (MAX - price) / (MAX - MIN) * h; }
+  function priceFor(y){ var h = chart.clientHeight; var p = MAX - (y / h) * (MAX - MIN); return Math.max(MIN, Math.min(MAX, p)); }
+  function money(p){ return '$' + p.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function round2(p){ return Math.round(p * 100) / 100; }
+
+  function position(){
+    marketLine.style.top = yFor(MARKET) + 'px';
+    marketLab.style.top = yFor(MARKET) + 'px';
+    var show = dragging ? dragPrice : committed;
+    if (show === null || show === undefined){
+      limitLine.classList.remove('on'); handle.classList.remove('on'); bubble.classList.remove('on');
+      return;
+    }
+    var y = yFor(show);
+    limitLine.style.top = y + 'px';
+    handle.style.top = y + 'px';
+    bubble.style.top = y + 'px';
+    limitLine.classList.add('on'); handle.classList.add('on');
+    var above = show > MARKET + 0.001;
+    limitLine.classList.toggle('above', above);
+    handle.classList.toggle('above', above);
+  }
+
+  function render(){
+    var active = dragging ? dragPrice : committed;
+    if (placed){
+      reviewBtn.textContent = 'Placed';
+      reviewBtn.classList.add('placed');
+    } else {
+      reviewBtn.classList.remove('placed');
+      reviewBtn.textContent = committed !== null ? 'Review limit order' : 'Review market order';
+    }
+    if (active === null || active === undefined){
+      typeVal.textContent = 'Market';
+      limitVal.textContent = '—'; limitVal.className = 'v';
+      totalVal.textContent = money(MARKET * shares);
+    } else {
+      var diff = (active - MARKET) / MARKET * 100;
+      typeVal.textContent = 'Limit';
+      limitVal.textContent = money(active);
+      limitVal.className = 'v ' + (active > MARKET ? 'above' : 'limit');
+      totalVal.textContent = money(active * shares);
+      if (dragging){
+        var atMarket = Math.abs(active - MARKET) <= SNAP;
+        bubble.innerHTML = money(active) + '<small' + (active > MARKET ? ' class="warn"' : '') + '>' +
+          (atMarket ? 'Release to cancel' :
+            (active > MARKET ? 'Above market — fills right away' : diff.toFixed(1) + '% below market')) + '</small>';
+      }
+    }
+    undoBtn.classList.toggle('on', committed !== null && !dragging);
+    handle.setAttribute('aria-valuenow', (active !== null && active !== undefined ? active : MARKET).toFixed(2));
+    position();
+  }
+
+  function setHint(html){ hint.innerHTML = html; }
+
+  /* --- drag: contact is not commitment --- */
+  function startDrag(e){
+    if (placed) return;
+    dragging = true;
+    dragPrice = committed !== null ? committed : MARKET;
+    chart.classList.add('dragging'); handle.classList.add('grabbed');
+    bubble.classList.add('on');
+    chart.setPointerCapture && e.pointerId !== undefined && chart.setPointerCapture(e.pointerId);
+    moveDrag(e);
+    setHint('Release to set the limit. <strong>Back at the dashed line cancels.</strong>');
+    render();
+  }
+  function moveDrag(e){
+    if (!dragging) return;
+    var r = chart.getBoundingClientRect();
+    var y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+    dragPrice = round2(priceFor(y));
+    render();
+  }
+  function endDrag(){
+    if (!dragging) return;
+    dragging = false;
+    chart.classList.remove('dragging'); handle.classList.remove('grabbed');
+    bubble.classList.remove('on');
+    if (Math.abs(dragPrice - MARKET) <= SNAP){
+      committed = null;
+      setHint('Cancelled. Still a <strong>market order</strong>.');
+    } else {
+      committed = dragPrice;
+      setHint(committed > MARKET
+        ? '<strong>Limit set above market.</strong> It would fill right away.'
+        : 'Limit set. It fills only at <strong>' + money(committed) + '</strong> or lower.');
+    }
+    dragPrice = null;
+    render();
+  }
+  chart.addEventListener('pointerdown', function(e){ e.preventDefault(); startDrag(e); });
+  chart.addEventListener('pointermove', moveDrag);
+  chart.addEventListener('pointerup', endDrag);
+  chart.addEventListener('pointercancel', endDrag);
+
+  /* keyboard equivalent on the handle */
+  handle.addEventListener('keydown', function(e){
+    if (placed) return;
+    var cur = committed !== null ? committed : MARKET, step = 0.5, used = true;
+    if (e.key === 'ArrowUp') cur += step;
+    else if (e.key === 'ArrowDown') cur -= step;
+    else if (e.key === 'Escape'){ committed = null; setHint('Cancelled. Still a <strong>market order</strong>.'); render(); return; }
+    else used = false;
+    if (used){
+      e.preventDefault();
+      cur = round2(Math.max(MIN, Math.min(MAX, cur)));
+      committed = Math.abs(cur - MARKET) <= SNAP ? null : cur;
+      if (committed !== null) setHint('Limit set. It fills only at <strong>' + money(committed) + '</strong> or lower.');
+      render();
+    }
+  });
+
+  /* shares stepper */
+  document.getElementById('shMinus').addEventListener('click', function(){ if (shares > 1){ shares--; shVal.textContent = shares; render(); } });
+  document.getElementById('shPlus').addEventListener('click', function(){ if (shares < 100){ shares++; shVal.textContent = shares; render(); } });
+
+  /* timeframe pills redraw the chart */
+  var paths = {
+    '1D':'M0,150 L30,142 L60,148 L90,128 L120,134 L150,112 L180,120 L210,98 L240,106 L270,88 L300,95 L330,78 L360,84 L390,70',
+    '1W':'M0,120 L30,132 L60,110 L90,124 L120,100 L150,116 L180,92 L210,104 L240,84 L270,96 L300,74 L330,86 L360,66 L390,70',
+    '1M':'M0,180 L30,160 L60,170 L90,140 L120,152 L150,120 L180,132 L210,104 L240,116 L270,92 L300,100 L330,80 L360,86 L390,70',
+    '3M':'M0,90 L30,110 L60,84 L90,120 L120,96 L150,140 L180,110 L210,132 L240,96 L270,118 L300,84 L330,100 L360,76 L390,70',
+    '1Y':'M0,196 L30,170 L60,182 L90,150 L120,164 L150,128 L180,146 L210,110 L240,124 L270,96 L300,108 L330,82 L360,90 L390,70'
+  };
+  document.getElementById('ranges').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if (!b) return;
+    var btns = this.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('sel', btns[i] === b);
+    var d = paths[b.getAttribute('data-r')];
+    document.getElementById('chartPath').setAttribute('d', d);
+    document.getElementById('chartFill').setAttribute('d', d + ' L390,218 L0,218 Z');
+  });
+
+  undoBtn.addEventListener('click', function(){
+    committed = null; placed = false; placedNote.textContent = '';
+    setHint('Back to a <strong>market order</strong>. Drag on the chart to set a limit price.');
+    render();
+  });
+  reviewBtn.addEventListener('click', function(){
+    if (placed) return;
+    placed = true;
+    placedNote.textContent = committed !== null
+      ? 'Limit order for ' + shares + ' shares at ' + money(committed) + ' or lower. Undo cancels it.'
+      : 'Market order for ' + shares + ' shares at about ' + money(MARKET) + '.';
+    render();
+  });
+  resetBtn.addEventListener('click', function(){
+    committed = null; dragPrice = null; placed = false; shares = 10; shVal.textContent = '10';
+    placedNote.textContent = '';
+    setHint('Drag on the chart to set a limit price.');
+    render();
+  });
+
+  window.addEventListener('resize', position);
+  render();
+})();
+</script>
+</body>
+</html>

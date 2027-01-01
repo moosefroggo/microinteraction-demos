@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zoom — Hold to talk</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --zoom-blue: #2d8cff; --bg: #1c1c1e; --tile: #3a3a3c; --tile2: #48484a;
+    --ink: #f2f2f7; --muted: #aeaeb2; --red: #ff453a; --bar: #232325;
+  }
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; background: #d8d8dc; color: var(--ink); display: flex; justify-content: center; padding: 22px 0 34px; }
+  .phone { width: 390px; max-width: 96vw; background: var(--bg); border-radius: 34px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,30,.35); position: relative; user-select: none; -webkit-user-select: none; }
+  .statusbar { display: flex; justify-content: space-between; padding: 12px 22px 2px; font-size: 13px; font-weight: 600; }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 8px 16px 10px; }
+  .topbar .title { flex: 1; }
+  .topbar h1 { font-size: 16px; font-weight: 600; letter-spacing: -.2px; }
+  .topbar p { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .topbar p b { color: var(--ink); font-weight: 500; }
+  #resetBtn { border: 1px solid #48484a; background: transparent; color: var(--ink); font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 999px; cursor: pointer; flex: none; }
+  #resetBtn:active { background: var(--tile); }
+  .leave { color: var(--red); font-size: 14px; font-weight: 600; background: none; border: none; cursor: pointer; flex: none; padding: 4px 2px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 0 3px; }
+  .tile { background: var(--tile); aspect-ratio: 4/3.1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .tile:nth-child(2) { background: var(--tile2); }
+  .tile:nth-child(3) { background: #2f2f31; }
+  .tile .face { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 600; color: #fff; }
+  .tile .name { position: absolute; left: 8px; bottom: 7px; font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 5px; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+  .tile .micstate { width: 18px; height: 18px; border-radius: 50%; background: rgba(0,0,0,.45); display: inline-flex; align-items: center; justify-content: center; font-size: 10px; }
+  #selfTile { outline: 0 solid var(--zoom-blue); outline-offset: -3px; transition: outline-width .15s ease; }
+  #selfTile.live { outline-width: 3px; }
+  /* speaking bars inside the self tile, driven by the live state */
+  .bars { position: absolute; right: 10px; bottom: 10px; display: none; align-items: flex-end; gap: 2.5px; height: 16px; }
+  .bars i { width: 3.5px; background: #30d158; border-radius: 2px; height: 5px; }
+  #selfTile.live .bars { display: flex; }
+  #selfTile.live .bars i { animation: eq .7s ease-in-out infinite alternate; }
+  #selfTile.live .bars i:nth-child(2) { animation-delay: .18s; }
+  #selfTile.live .bars i:nth-child(3) { animation-delay: .36s; }
+  #selfTile.live .bars i:nth-child(4) { animation-delay: .09s; }
+  @keyframes eq { from { height: 4px; } to { height: 15px; } }
+
+  .stage { padding: 14px 18px 4px; min-height: 118px; }
+  .stage .line { font-size: 14.5px; line-height: 1.45; color: var(--ink); }
+  .stage .line span { color: var(--muted); }
+  .stage .who { font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+
+  /* Lock target: appears above the toolbar only while the mic is held */
+  #lockZone { margin: 0 auto; width: 172px; padding: 9px 0; border-radius: 999px; border: 1.5px dashed #636366; color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; opacity: 0; transform: translateY(8px); transition: opacity .18s ease, transform .18s ease, background .12s ease, border-color .12s ease, color .12s ease; pointer-events: none; }
+  #lockZone.show { opacity: 1; transform: translateY(0); }
+  #lockZone.armed { background: var(--zoom-blue); border-color: var(--zoom-blue); border-style: solid; color: #fff; }
+
+  #undoBar { display: none; margin: 10px 18px 0; padding: 10px 14px; background: #2c2c2e; border-radius: 12px; font-size: 13.5px; align-items: center; gap: 10px; }
+  #undoBar.show { display: flex; }
+  #undoBar span { flex: 1; color: var(--ink); }
+  #undoBtn { background: none; border: none; color: var(--zoom-blue); font-size: 13.5px; font-weight: 700; cursor: pointer; padding: 2px 4px; }
+
+  .toolbar { display: flex; justify-content: space-around; align-items: flex-start; background: var(--bar); margin-top: 14px; padding: 12px 8px 26px; border-top: 1px solid #333335; }
+  .tool { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; background: none; border: none; color: var(--ink); font-size: 10.5px; cursor: pointer; font-family: inherit; }
+  .tool .ic { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 21px; line-height: 1; }
+  #micBtn { touch-action: none; position: relative; }
+  #micBtn .ic { width: 52px; height: 52px; margin-top: -8px; border-radius: 50%; background: #3a3a3c; font-size: 24px; transition: background .12s ease, transform .12s ease; }
+  #micBtn.muted .ic { color: var(--red); }
+  #micBtn.live .ic { background: var(--zoom-blue); color: #fff; }
+  #micBtn.armed .ic { transform: scale(1.1); }
+  #micBtn.locked .ic { background: var(--zoom-blue); color: #fff; }
+  .hint { text-align: center; font-size: 12px; color: var(--muted); padding: 0 30px 16px; background: var(--bar); line-height: 1.45; min-height: 34px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #selfTile.live .bars i { animation: none; height: 10px; }
+    #lockZone, #selfTile, #micBtn .ic { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="statusbar"><span>7:06</span><span>5G&nbsp;&nbsp;▰▰▰▱</span></div>
+  <div class="topbar">
+    <div class="title">
+      <h1>Design Review</h1>
+      <p id="selfState"><b>You are muted</b> · 4 participants</p>
+    </div>
+    <button id="resetBtn" type="button">Reset</button>
+    <button class="leave" type="button">Leave</button>
+  </div>
+
+  <div class="grid">
+    <div class="tile"><div class="face" style="background:#7d5ba6">PR</div><div class="name">Priya Raman</div></div>
+    <div class="tile"><div class="face" style="background:#2e6f6a">TO</div><div class="name">Tom Okafor</div></div>
+    <div class="tile"><div class="face" style="background:#a65b5b">SL</div><div class="name">Sara Lindqvist</div></div>
+    <div class="tile" id="selfTile">
+      <div class="face" style="background:#2d8cff">MA</div>
+      <div class="name"><span class="micstate" id="selfMicIcon">🔇</span>You</div>
+      <div class="bars"><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="who">Priya is speaking</div>
+    <div class="line">“…so the empty state ships Thursday, and the only open question is the label on the primary button.” <span>You just need to say yes — once.</span></div>
+  </div>
+
+  <div id="lockZone">↑&nbsp; Slide up to stay on</div>
+
+  <div id="undoBar"><span>Mic is on. Anyone can hear you.</span><button id="undoBtn" type="button">Undo</button></div>
+
+  <div class="toolbar">
+    <button class="tool muted" id="micBtn" type="button" aria-pressed="false" aria-label="Microphone. Press and hold to talk, release to mute again. Slide up while holding to stay on.">
+      <span class="ic" id="micIcon">🎙️</span><span id="micLabel">Unmute</span>
+    </button>
+    <button class="tool" type="button"><span class="ic">📹</span><span>Start Video</span></button>
+    <button class="tool" type="button"><span class="ic">⬆️</span><span>Share</span></button>
+    <button class="tool" type="button"><span class="ic">👥</span><span>Participants</span></button>
+    <button class="tool" type="button"><span class="ic">•••</span><span>More</span></button>
+  </div>
+  <div class="hint" id="hint">Hold the mic to say one thing — let go and you are muted again. Slide up while holding to stay on.</div>
+</div>
+
+<script>
+(function () {
+  var micBtn = document.getElementById('micBtn');
+  var micIcon = document.getElementById('micIcon');
+  var micLabel = document.getElementById('micLabel');
+  var selfTile = document.getElementById('selfTile');
+  var selfMicIcon = document.getElementById('selfMicIcon');
+  var selfState = document.getElementById('selfState');
+  var lockZone = document.getElementById('lockZone');
+  var undoBar = document.getElementById('undoBar');
+  var undoBtn = document.getElementById('undoBtn');
+  var hint = document.getElementById('hint');
+  var resetBtn = document.getElementById('resetBtn');
+
+  var HINT_DEFAULT = 'Hold the mic to say one thing — let go and you are muted again. Slide up while holding to stay on.';
+  var LOCK_TRAVEL = 56;      // px upward before the lock arms
+  var HOLD_MS = 320;         // press longer than this counts as hold-to-talk
+
+  var state = 'muted';       // muted | holding | locked
+  var pressY = null, pressT = 0, armed = false, pointerId = null;
+
+  function render() {
+    var live = state !== 'muted';
+    micBtn.classList.toggle('muted', !live);
+    micBtn.classList.toggle('live', state === 'holding');
+    micBtn.classList.toggle('locked', state === 'locked');
+    micBtn.classList.toggle('armed', state === 'holding' && armed);
+    micBtn.setAttribute('aria-pressed', live ? 'true' : 'false');
+    micIcon.textContent = live ? '🎙️' : '🎙️';
+    micIcon.style.textDecoration = live ? 'none' : 'line-through';
+    micLabel.textContent = live ? 'Mute' : 'Unmute';
+    selfTile.classList.toggle('live', live);
+    selfMicIcon.textContent = live ? '🎙️' : '🔇';
+    selfState.innerHTML = live
+      ? (state === 'locked' ? '<b>Your mic is on</b> · 4 participants' : '<b>You are live — release to mute</b> · 4 participants')
+      : '<b>You are muted</b> · 4 participants';
+    lockZone.classList.toggle('show', state === 'holding');
+    lockZone.classList.toggle('armed', state === 'holding' && armed);
+    lockZone.textContent = armed ? 'Release to stay on' : '↑  Slide up to stay on';
+  }
+
+  function lockOn(fromDrag) {
+    state = 'locked';
+    undoBar.classList.toggle('show', !!fromDrag);
+    hint.textContent = fromDrag ? 'Mic locked on. Tap the mic, or Undo, to mute.' : HINT_DEFAULT;
+    render();
+  }
+  function mute() {
+    state = 'muted';
+    undoBar.classList.remove('show');
+    hint.textContent = HINT_DEFAULT;
+    render();
+  }
+
+  micBtn.addEventListener('pointerdown', function (e) {
+    if (state === 'locked') { mute(); return; }        // tap while locked = reverse
+    if (pointerId !== null) return;
+    pointerId = e.pointerId;
+    micBtn.setPointerCapture(pointerId);
+    pressY = e.clientY; pressT = Date.now(); armed = false;
+    state = 'holding';                                   // contact: live immediately, nothing committed
+    undoBar.classList.remove('show');
+    render();
+    e.preventDefault();
+  });
+
+  micBtn.addEventListener('pointermove', function (e) {
+    if (state !== 'holding' || e.pointerId !== pointerId || pressY === null) return;
+    armed = (pressY - e.clientY) >= LOCK_TRAVEL;        // approach: the lock arms only past the travel
+    if (armed) hint.textContent = 'Release to stay on. Slide back down to keep it a quick word.';
+    else hint.textContent = HINT_DEFAULT;
+    render();
+  });
+
+  function endPress(e) {
+    if (state !== 'holding' || (e.pointerId !== undefined && pointerId !== null && e.pointerId !== pointerId)) return;
+    var held = Date.now() - pressT;
+    var wasArmed = armed;
+    pointerId = null; pressY = null; armed = false;
+    if (wasArmed) { lockOn(true); return; }              // commitment: released inside the lock zone
+    if (held < HOLD_MS) { lockOn(false); return; }       // a plain tap keeps Zoom's usual toggle
+    mute();                                              // landing: a held word ends muted, as promised
+  }
+  micBtn.addEventListener('pointerup', endPress);
+  micBtn.addEventListener('pointercancel', function (e) { // interrupted mid-way: fall back to muted, never stuck live
+    if (state === 'holding') { pointerId = null; pressY = null; armed = false; mute(); }
+  });
+  micBtn.addEventListener('keydown', function (e) {      // keyboard parity: Enter/Space toggles, Escape mutes
+    if (e.key === 'Escape' && state !== 'muted') { mute(); }
+  });
+
+  undoBtn.addEventListener('click', mute);
+  resetBtn.addEventListener('click', function () {
+    pointerId = null; pressY = null; armed = false; mute();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

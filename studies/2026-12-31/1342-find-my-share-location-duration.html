@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find My — Share location for a limited time</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#d8d8dc;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;display:flex;justify-content:center;padding:24px 0 40px;color:#111}
+.phone{width:390px;max-width:96vw;height:760px;background:#f2f2f7;border-radius:52px;overflow:hidden;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.28),0 0 0 10px #111}
+.notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:112px;height:28px;background:#111;border-radius:20px;z-index:30}
+.status{display:flex;justify-content:space-between;padding:14px 28px 4px;font-size:14px;font-weight:600}
+.status .icons{letter-spacing:2px;font-size:12px}
+/* Map */
+.map{position:relative;height:318px;background:#e8ece4;overflow:hidden}
+.map:before{content:"";position:absolute;inset:0;background:
+ linear-gradient(24deg,transparent 46%,#fff 46.5%,#fff 51%,transparent 51.5%),
+ linear-gradient(-38deg,transparent 58%,#fff 58.5%,#fff 62%,transparent 62.5%),
+ linear-gradient(90deg,transparent 30%,#f7f3d8 30.5%,#f7f3d8 36%,transparent 36.5%),
+ linear-gradient(0deg,transparent 62%,#fff 62.5%,#fff 66%,transparent 66.5%),
+ linear-gradient(115deg,transparent 12%,#cfe3f7 13%,#cfe3f7 19%,transparent 20%)}
+.park{position:absolute;right:18px;top:34px;width:104px;height:78px;background:#cfe6c2;border-radius:18px}
+.riverlbl,.stlbl{position:absolute;color:#8a8f87;font-size:11px}
+.stlbl.a{left:26px;top:96px;transform:rotate(24deg)} .stlbl.b{right:44px;top:196px;transform:rotate(-38deg)} .riverlbl{left:8px;top:44px;color:#7fa8cf;transform:rotate(115deg)}
+.pin{position:absolute;left:56%;top:44%;transform:translate(-50%,-100%);text-align:center}
+.pin .head{width:38px;height:38px;border-radius:50%;background:#ffd9c2;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-weight:700;color:#7a4a21;font-size:14px;margin:0 auto}
+.pin:after{content:"";display:block;margin:-2px auto 0;width:0;height:0;border:7px solid transparent;border-top:11px solid #fff}
+.me{position:absolute;left:38%;top:58%}
+.me .dot{width:20px;height:20px;border-radius:50%;background:#0a84ff;border:3.5px solid #fff;box-shadow:0 0 0 14px rgba(10,132,255,.16),0 2px 8px rgba(0,0,0,.25)}
+.mapbtns{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:10px}
+.mapbtns button{width:42px;height:42px;border-radius:12px;border:0;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:19px;color:#0a84ff;cursor:pointer}
+/* Sheet */
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.12);padding:10px 20px 22px;height:392px}
+.grab{width:38px;height:5px;border-radius:3px;background:#d1d1d6;margin:2px auto 12px}
+h1{font-size:26px;margin:0 0 2px;letter-spacing:-.4px}
+.sub{color:#6e6e73;font-size:14px;margin-bottom:12px}
+.person{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:.5px solid #e5e5ea;border-bottom:.5px solid #e5e5ea}
+.avatar{width:46px;height:46px;border-radius:50%;background:#ffd9c2;color:#7a4a21;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}
+.person b{font-size:16px;display:block}.person span{color:#6e6e73;font-size:13px}
+.person .chev{margin-left:auto;color:#c7c7cc;font-size:20px}
+/* Drag stage */
+.stage{position:relative;height:172px;margin-top:6px;touch-action:none;user-select:none}
+.ring{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;border:1.5px dashed #c7c7cc;opacity:0;transition:opacity .18s,border-color .18s,background .18s;pointer-events:none}
+.ring.r1{width:118px;height:118px}.ring.r2{width:196px;height:196px}.ring.r3{width:272px;height:272px;border-color:#e8b4b0}
+.ring.on{opacity:1}.ring.hot{border-style:solid;border-color:#0a84ff;background:rgba(10,132,255,.06)}
+.ring.r3.hot{border-color:#ff3b30;background:rgba(255,59,48,.06)}
+.ringlbl{position:absolute;left:50%;transform:translateX(-50%);font-size:11px;color:#8e8e93;background:#fff;padding:0 5px;opacity:0;pointer-events:none;white-space:nowrap}
+.ring.on+.ringlbl,.ringlbl.on{opacity:1}
+#lbl1{top:calc(50% - 66px)} #lbl2{top:calc(50% - 105px)} #lbl3{top:calc(50% - 143px)}
+#disc{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:#0a84ff;color:#fff;border:0;cursor:grab;box-shadow:0 6px 18px rgba(10,132,255,.4);font-size:24px;z-index:5;touch-action:none}
+#disc:active{cursor:grabbing}
+#disc.warn{background:#ff3b30;box-shadow:0 6px 18px rgba(255,59,48,.4)}
+#preview{text-align:center;font-size:16px;font-weight:600;min-height:22px;margin-top:2px}
+#preview small{display:block;font-weight:400;color:#6e6e73;font-size:13px;margin-top:2px}
+.hint{text-align:center;color:#8e8e93;font-size:13px;margin-top:4px}
+/* Committed state */
+#shared{display:none;text-align:center;padding-top:14px}
+#shared .ok{width:54px;height:54px;border-radius:50%;background:#34c759;color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;margin:0 auto 8px}
+#shared b{font-size:17px;display:block}#shared span{color:#6e6e73;font-size:14px}
+.rowbtns{display:flex;gap:10px;justify-content:center;margin-top:14px}
+.rowbtns button{border:0;border-radius:12px;padding:11px 18px;font-size:15px;font-weight:600;cursor:pointer}
+#stopBtn{background:#ffe9e8;color:#ff3b30}#undoBtn{background:#f2f2f7;color:#0a84ff}
+/* Tap alternative + reset */
+.alt{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.alt button{border:0;background:#f2f2f7;color:#0a84ff;border-radius:999px;padding:8px 13px;font-size:13.5px;font-weight:600;cursor:pointer}
+.alt button.danger{color:#ff3b30}
+#reset{position:absolute;top:56px;left:14px;z-index:20;border:0;background:#fff;border-radius:999px;padding:8px 13px;font-size:13px;font-weight:600;color:#0a84ff;box-shadow:0 2px 10px rgba(0,0,0,.16);cursor:pointer}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body>
+<div class="phone">
+  <div class="notch"></div>
+  <div class="status"><span>1:42</span><span class="icons">▂▄▆ ⌁</span></div>
+  <div class="map">
+    <button id="reset" type="button">↺ Reset</button>
+    <div class="park"></div><div class="riverlbl">Colorado River</div>
+    <div class="stlbl a">E 6th St</div><div class="stlbl b">S Congress Ave</div>
+    <div class="pin"><div class="head">M</div></div>
+    <div class="me"><div class="dot"></div></div>
+    <div class="mapbtns"><button type="button" id="centreBtn" aria-label="Centre on me">◎</button><button type="button" id="styleBtn" aria-label="Map style">⧉</button></div>
+  </div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <h1>People</h1><div class="sub">Share your location with</div>
+    <div class="person"><div class="avatar">MC</div><div><b>Maya Chen</b><span>Not sharing</span></div><span class="chev">›</span></div>
+
+    <div id="shareUI">
+      <div class="stage" id="stage">
+        <div class="ring r1" id="ring1"></div><div class="ringlbl" id="lbl1">1 hour</div>
+        <div class="ring r2" id="ring2"></div><div class="ringlbl" id="lbl2">Until tonight · 9:00 PM</div>
+        <div class="ring r3" id="ring3"></div><div class="ringlbl" id="lbl3">Indefinitely</div>
+        <button id="disc" type="button" aria-label="Drag outward to choose how long to share">➤</button>
+      </div>
+      <div id="preview">Drag the blue button outward<small>Further out shares for longer. Back to the centre cancels.</small></div>
+      <div class="alt" aria-label="Tap instead of dragging">
+        <button type="button" data-zone="1">1 hour</button>
+        <button type="button" data-zone="2">Until tonight</button>
+        <button type="button" data-zone="3" class="danger">Indefinitely</button>
+      </div>
+    </div>
+
+    <div id="shared">
+      <div class="ok">✓</div>
+      <b id="sharedTitle">Sharing with Maya Chen</b>
+      <span id="sharedSub">Until 2:42 PM</span>
+      <div class="rowbtns"><button id="undoBtn" type="button">Undo</button><button id="stopBtn" type="button">Stop Sharing</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const stage=document.getElementById('stage'), disc=document.getElementById('disc'),
+preview=document.getElementById('preview'), shareUI=document.getElementById('shareUI'),
+shared=document.getElementById('shared'), sharedSub=document.getElementById('sharedSub'),
+rings=[null,document.getElementById('ring1'),document.getElementById('ring2'),document.getElementById('ring3')],
+labels=[null,document.getElementById('lbl1'),document.getElementById('lbl2'),document.getElementById('lbl3')];
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ZONES=[null,
+ {name:'1 hour',until:'Until 2:42 PM'},
+ {name:'Until tonight',until:'Until 9:00 PM tonight'},
+ {name:'Indefinitely',until:'Until you turn it off'}];
+let dragging=false,zone=0,cx=0,cy=0,dx=0,dy=0,committed=0;
+
+function centre(){const r=stage.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;}
+function zoneFor(d){
+  // Indefinitely sits behind extra distance: commitment grows with exposure.
+  if(d<26)return 0; if(d<92)return 1; if(d<150)return 2; return 3;
+}
+function render(){
+  rings.forEach((el,i)=>{if(!el)return;el.classList.toggle('on',dragging);el.classList.toggle('hot',dragging&&zone===i);labels[i].classList.toggle('on',dragging);});
+  disc.classList.toggle('warn',zone===3);
+  if(!dragging)return;
+  if(zone===0)preview.innerHTML='Release to cancel<small>Sharing has not started.</small>';
+  else if(zone===3)preview.innerHTML='Release to share indefinitely<small>Maya can see you until you turn it off.</small>';
+  else preview.innerHTML='Release to share · '+ZONES[zone].name+'<small>'+ZONES[zone].until+'</small>';
+}
+function resetDisc(animate){
+  dx=dy=0;zone=0;
+  disc.style.transition=(animate&&!reduced)?'transform .38s cubic-bezier(.2,1.4,.4,1)':'none';
+  disc.style.transform='translate(0,0)';
+  setTimeout(()=>disc.style.transition='',420);
+}
+function commit(z){
+  committed=z;dragging=false;resetDisc(true);
+  shareUI.style.display='none';shared.style.display='block';
+  sharedSub.textContent=ZONES[z].until;
+  document.querySelector('.person span').textContent='Sharing · '+ZONES[z].name;
+  render();
+}
+function unshare(){
+  committed=0;shared.style.display='none';shareUI.style.display='block';
+  document.querySelector('.person span').textContent='Not sharing';
+  preview.innerHTML='Drag the blue button outward<small>Further out shares for longer. Back to the centre cancels.</small>';
+  resetDisc(false);
+}
+disc.addEventListener('pointerdown',e=>{if(committed)return;dragging=true;centre();disc.setPointerCapture(e.pointerId);disc.style.transition='none';render();e.preventDefault();});
+disc.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  let x=e.clientX-cx, y=e.clientY-cy; const d=Math.hypot(x,y);
+  // Resistance past the Tonight ring: the disc lags the finger before Indefinitely.
+  let shown=d; if(d>150)shown=150+(d-150)*0.55;
+  const s=d?shown/d:0; dx=x*s; dy=y*s;
+  disc.style.transform=`translate(${dx}px,${dy}px)`;
+  zone=zoneFor(d); render();
+});
+function endDrag(){
+  if(!dragging)return; dragging=false;
+  if(zone>0){const z=zone; commit(z);} else {resetDisc(true);render();
+    preview.innerHTML='Drag the blue button outward<small>Further out shares for longer. Back to the centre cancels.</small>';}
+}
+disc.addEventListener('pointerup',endDrag);
+disc.addEventListener('pointercancel',()=>{dragging=false;resetDisc(true);render();});
+document.querySelectorAll('.alt button').forEach(b=>b.addEventListener('click',()=>commit(+b.dataset.zone)));
+document.getElementById('undoBtn').addEventListener('click',unshare);
+document.getElementById('stopBtn').addEventListener('click',unshare);
+document.getElementById('reset').addEventListener('click',unshare);
+document.getElementById('centreBtn').addEventListener('click',()=>{const m=document.querySelector('.me .dot');m.style.transition=reduced?'none':'transform .25s';m.style.transform='scale(1.35)';setTimeout(()=>m.style.transform='',260);});
+let sat=false;document.getElementById('styleBtn').addEventListener('click',e=>{sat=!sat;document.querySelector('.map').style.filter=sat?'saturate(1.7) contrast(1.05)':'none';e.currentTarget.style.color=sat?'#ff9500':'#0a84ff';});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&dragging){dragging=false;resetDisc(true);render();}});
+</script>
+</body></html>

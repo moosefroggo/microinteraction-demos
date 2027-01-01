@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instacart — Approve a replacement</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --green: #43b02a; --green-dark: #003d29; --ink: #343538; --muted: #72767a;
+    --line: #e8e9eb; --wash: #f6f7f5; --amber: #b25e09; --amber-bg: #fdf3e3;
+    --red: #c8102e; --red-bg: #fdeef0;
+  }
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; background: #e9ebe8; color: var(--ink); display: flex; justify-content: center; padding: 22px 0 34px; }
+  .phone { width: 390px; max-width: 96vw; background: #fff; border-radius: 34px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,40,25,.22); position: relative; }
+  .statusbar { display: flex; justify-content: space-between; padding: 12px 22px 4px; font-size: 13px; font-weight: 600; }
+  header { padding: 8px 18px 12px; border-bottom: 1px solid var(--line); display: flex; align-items: flex-start; gap: 10px; }
+  header .store { flex: 1; }
+  header h1 { font-size: 19px; font-weight: 700; letter-spacing: -.2px; }
+  header p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  header p b { color: var(--green-dark); font-weight: 600; }
+  #resetBtn { border: 1px solid var(--line); background: #fff; color: var(--green-dark); font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+  #resetBtn:active { background: var(--wash); }
+  .progress { height: 5px; background: var(--wash); }
+  .progress i { display: block; height: 100%; width: 87%; background: var(--green); border-radius: 0 3px 3px 0; }
+  .shopper { display: flex; gap: 10px; align-items: center; padding: 13px 18px; background: var(--wash); border-bottom: 1px solid var(--line); }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: #ffb35c; color: #5b3400; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 15px; flex: none; }
+  .shopper .msg { font-size: 13.5px; line-height: 1.35; }
+  .shopper .msg b { font-weight: 700; }
+  .shopper .msg span { color: var(--muted); display: block; font-size: 12.5px; }
+  main { padding: 16px 18px 8px; min-height: 468px; }
+  .label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-bottom: 8px; }
+  /* Original slot — the drop target */
+  #slot { border: 2px dashed #c9ccc9; border-radius: 14px; padding: 12px; transition: border-color .15s, background .15s; position: relative; }
+  #slot.hot { border-color: var(--green); background: #f2faee; }
+  #slot.done { border-style: solid; border-color: var(--green); background: #f2faee; }
+  #slot.refunded { border-style: solid; border-color: #d8dade; background: var(--wash); }
+  .item { display: flex; gap: 12px; align-items: center; }
+  .thumb { width: 56px; height: 56px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 30px; background: #fff8d6; border: 1px solid var(--line); }
+  .thumb.new { background: #fff3c4; }
+  .item .info { flex: 1; }
+  .item .name { font-size: 15px; font-weight: 600; line-height: 1.25; }
+  .item .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .item .price { font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .item .price s { color: var(--muted); font-weight: 400; font-size: 13px; margin-right: 4px; }
+  #slotState { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--muted); min-height: 17px; }
+  #slot.done #slotState { color: var(--green-dark); }
+  /* Live diff strip */
+  #diff { margin: 14px 0 4px; border-radius: 12px; background: var(--wash); padding: 11px 13px; display: flex; gap: 8px; opacity: .35; transition: opacity .15s; }
+  #diff.live { opacity: 1; }
+  .chip { flex: 1; text-align: center; }
+  .chip .v { font-size: 15px; font-weight: 700; }
+  .chip .k { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .chip.warn .v { color: var(--amber); }
+  /* Draggable replacement card */
+  .dragwrap { margin-top: 16px; }
+  #card { border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.07); cursor: grab; touch-action: none; user-select: none; position: relative; z-index: 3; }
+  #card:active { cursor: grabbing; }
+  #card .tag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--green-dark); background: #e7f6e0; border-radius: 5px; padding: 2px 6px; margin-bottom: 7px; }
+  #cardHint { text-align: center; font-size: 13px; color: var(--muted); margin-top: 12px; min-height: 18px; }
+  #cardHint b { color: var(--green-dark); }
+  /* Refund strip, revealed while dragging down */
+  #refundStrip { margin-top: 14px; border: 1.5px dashed #e3b3ba; background: var(--red-bg); color: var(--red); border-radius: 12px; padding: 12px; text-align: center; font-size: 13.5px; font-weight: 600; opacity: 0; transform: translateY(-4px); transition: opacity .15s, transform .15s; }
+  #refundStrip.show { opacity: 1; transform: none; }
+  #refundStrip.hot { background: #fbdfe3; border-style: solid; }
+  /* Outcome / undo bar */
+  #undoBar { display: none; margin-top: 16px; background: var(--green-dark); color: #fff; border-radius: 12px; padding: 13px 14px; font-size: 13.5px; align-items: center; gap: 10px; }
+  #undoBar.show { display: flex; }
+  #undoBar span { flex: 1; line-height: 1.35; }
+  #undoBtn { background: #fff; color: var(--green-dark); border: 0; font-weight: 700; font-size: 13px; padding: 7px 13px; border-radius: 999px; cursor: pointer; }
+  /* Reduced-motion / non-drag fallback */
+  #fallback { display: none; gap: 10px; margin-top: 16px; }
+  #fallback.show { display: flex; }
+  #fallback button { flex: 1; padding: 13px; border-radius: 12px; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+  #approveBtn { background: var(--green); color: #fff; border: 0; }
+  #refundBtn { background: #fff; color: var(--red); border: 1.5px solid #e3b3ba; }
+  footer { padding: 10px 18px 20px; font-size: 12px; color: var(--muted); text-align: center; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>4:57 PM</span><span>5G&nbsp;&nbsp;▰▰▰▱</span></div>
+  <header>
+    <div class="store">
+      <h1>Sprouts Farmers Market</h1>
+      <p>Delivery by 6:10 PM · <b>14 of 16 items found</b></p>
+    </div>
+    <button id="resetBtn" type="button">Reset</button>
+  </header>
+  <div class="progress"><i></i></div>
+
+  <div class="shopper">
+    <div class="avatar">K</div>
+    <div class="msg"><b>Kevin, your shopper</b><span>“Organic bananas are out. Are these okay instead?”</span></div>
+  </div>
+
+  <main>
+    <div class="label">You ordered</div>
+    <div id="slot">
+      <div class="item" id="slotItem">
+        <div class="thumb">🍌</div>
+        <div class="info">
+          <div class="name">Organic Bananas</div>
+          <div class="sub">2 lb bag · Qty 1</div>
+        </div>
+        <div class="price">$3.49</div>
+      </div>
+      <div id="slotState">Out of stock at the store</div>
+    </div>
+
+    <div id="diff" aria-live="polite">
+      <div class="chip"><div class="v" id="dPrice">$3.49</div><div class="k">new price</div></div>
+      <div class="chip"><div class="v" id="dSave">—</div><div class="k">you save</div></div>
+      <div class="chip"><div class="v">2 lb</div><div class="k">same size</div></div>
+      <div class="chip warn"><div class="v" id="dKind">Organic</div><div class="k">type</div></div>
+    </div>
+
+    <div class="dragwrap" id="dragArea">
+      <div class="label">Kevin suggests</div>
+      <div id="card">
+        <span class="tag">REPLACEMENT</span>
+        <div class="item">
+          <div class="thumb new">🍌</div>
+          <div class="info">
+            <div class="name">Conventional Bananas</div>
+            <div class="sub">2 lb bag · Qty 1</div>
+          </div>
+          <div class="price">$2.79</div>
+        </div>
+      </div>
+      <div id="cardHint">Drag it <b>onto your original item</b> to approve</div>
+      <div id="refundStrip">Release to skip it and refund $3.49</div>
+    </div>
+
+    <div id="fallback">
+      <button id="approveBtn" type="button">Approve replacement</button>
+      <button id="refundBtn" type="button">Refund original</button>
+    </div>
+
+    <div id="undoBar"><span id="undoText"></span><button id="undoBtn" type="button">Undo</button></div>
+  </main>
+  <footer>Kevin keeps shopping while you decide.</footer>
+</div>
+
+<script>
+(function () {
+  var card = document.getElementById('card');
+  var hint = document.getElementById('cardHint');
+  var slot = document.getElementById('slot');
+  var slotItem = document.getElementById('slotItem');
+  var slotState = document.getElementById('slotState');
+  var diff = document.getElementById('diff');
+  var dPrice = document.getElementById('dPrice');
+  var dSave = document.getElementById('dSave');
+  var dKind = document.getElementById('dKind');
+  var strip = document.getElementById('refundStrip');
+  var undoBar = document.getElementById('undoBar');
+  var undoText = document.getElementById('undoText');
+  var dragArea = document.getElementById('dragArea');
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var APPROVE_AT = -96;   // px upward to commit
+  var REFUND_AT = 64;     // px downward to commit
+  var dragging = false, startY = 0, dy = 0, decided = null;
+
+  if (reduced) {
+    document.getElementById('fallback').classList.add('show');
+    hint.textContent = 'Use the buttons below, or drag the replacement onto your original item.';
+  }
+
+  function setDiff(p) {
+    // p: 0 at rest, 1 at the approve threshold
+    diff.classList.toggle('live', p > 0.04);
+    var price = 3.49 - 0.70 * p;
+    dPrice.textContent = '$' + price.toFixed(2);
+    dSave.textContent = p > 0.04 ? '$' + (0.70 * p).toFixed(2) : '—';
+    dKind.textContent = p > 0.55 ? 'Not organic' : 'Organic';
+  }
+
+  function applyDrag() {
+    card.style.transform = 'translateY(' + dy + 'px) scale(' + (dy < 0 ? 1 - dy / 2200 : 1) + ')';
+    var p = Math.min(1, Math.max(0, -dy / -APPROVE_AT));
+    setDiff(p);
+    slot.classList.toggle('hot', p > 0.12);
+    strip.classList.toggle('show', dy > 14);
+    strip.classList.toggle('hot', dy >= REFUND_AT);
+    if (dy <= APPROVE_AT) hint.innerHTML = '<b>Release to approve</b> — Kevin swaps it in';
+    else if (dy >= REFUND_AT) hint.innerHTML = '<b>Release to refund</b> the original $3.49';
+    else if (dy < -8) hint.textContent = 'Keep going — the differences update as you drag';
+    else if (dy > 8) hint.textContent = 'Pull back up to cancel the refund';
+    else hint.innerHTML = 'Drag it <b>onto your original item</b> to approve';
+  }
+
+  function springBack() {
+    card.style.transition = reduced ? 'none' : 'transform .28s cubic-bezier(.2,.9,.3,1.25)';
+    dy = 0;
+    card.style.transform = 'translateY(0) scale(1)';
+    setDiff(0);
+    slot.classList.remove('hot');
+    strip.classList.remove('show', 'hot');
+    hint.innerHTML = 'Drag it <b>onto your original item</b> to approve';
+    setTimeout(function () { card.style.transition = ''; }, reduced ? 0 : 300);
+  }
+
+  function commit(kind) {
+    decided = kind;
+    dragging = false;
+    dragArea.style.display = 'none';
+    document.getElementById('fallback').classList.remove('show');
+    diff.classList.add('live');
+    if (kind === 'approve') {
+      slot.className = 'done'; slot.id = 'slot';
+      slotItem.innerHTML =
+        '<div class="thumb new">🍌</div>' +
+        '<div class="info"><div class="name">Conventional Bananas</div><div class="sub">2 lb bag · Qty 1 · Replacement</div></div>' +
+        '<div class="price"><s>$3.49</s>$2.79</div>';
+      slotState.textContent = '✓ Approved — Kevin is adding it to your cart';
+      dPrice.textContent = '$2.79'; dSave.textContent = '$0.70'; dKind.textContent = 'Not organic';
+      undoText.textContent = 'Replacement approved. You saved $0.70.';
+    } else {
+      slot.className = 'refunded'; slot.id = 'slot';
+      slotItem.innerHTML =
+        '<div class="thumb">🍌</div>' +
+        '<div class="info"><div class="name">Organic Bananas</div><div class="sub">2 lb bag · Qty 1</div></div>' +
+        '<div class="price">$3.49</div>';
+      slotState.textContent = 'Skipped — $3.49 will be refunded to your card';
+      dPrice.textContent = '$3.49'; dSave.textContent = '—'; dKind.textContent = 'Organic';
+      undoText.textContent = 'Original item skipped. $3.49 refund pending.';
+    }
+    undoBar.classList.add('show');
+  }
+
+  function undo() {
+    decided = null;
+    dragArea.style.display = '';
+    undoBar.classList.remove('show');
+    slot.className = ''; slot.id = 'slot';
+    slotItem.innerHTML =
+      '<div class="thumb">🍌</div>' +
+      '<div class="info"><div class="name">Organic Bananas</div><div class="sub">2 lb bag · Qty 1</div></div>' +
+      '<div class="price">$3.49</div>';
+    slotState.textContent = 'Out of stock at the store';
+    card.style.transform = 'translateY(0) scale(1)';
+    setDiff(0);
+    strip.classList.remove('show', 'hot');
+    hint.innerHTML = 'Drag it <b>onto your original item</b> to approve';
+    if (reduced) document.getElementById('fallback').classList.add('show');
+  }
+
+  card.addEventListener('pointerdown', function (e) {
+    if (decided) return;
+    dragging = true; startY = e.clientY; dy = 0;
+    card.setPointerCapture(e.pointerId);
+    card.style.transition = 'none';
+    e.preventDefault();
+  });
+  card.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    dy = e.clientY - startY;
+    if (dy < -150) dy = -150;
+    if (dy > 120) dy = 120;
+    applyDrag();
+  });
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    if (dy <= APPROVE_AT) commit('approve');
+    else if (dy >= REFUND_AT) commit('refund');
+    else springBack();
+  }
+  card.addEventListener('pointerup', endDrag);
+  card.addEventListener('pointercancel', function () { dragging = false; springBack(); });
+
+  document.getElementById('approveBtn').addEventListener('click', function () { commit('approve'); });
+  document.getElementById('refundBtn').addEventListener('click', function () { commit('refund'); });
+  document.getElementById('undoBtn').addEventListener('click', undo);
+  document.getElementById('resetBtn').addEventListener('click', undo);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dragging) { dragging = false; springBack(); } });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apple Music — Play Next</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root { --red: #fa243c; --ink: #1c1c1e; --sub: #8a8a8e; --line: #e5e5ea; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    background: #f2f2f7; color: var(--ink);
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 28px 12px 40px;
+  }
+  .caption { max-width: 390px; width: 100%; margin-bottom: 14px; }
+  .caption h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .caption p { font-size: 13px; color: #55555c; margin-top: 3px; line-height: 1.45; }
+  .phone {
+    width: 390px; max-width: 100%; height: 780px; background: #fff;
+    border-radius: 44px; border: 1px solid #d9d9de;
+    box-shadow: 0 24px 60px rgba(0,0,0,.18), 0 4px 14px rgba(0,0,0,.08);
+    overflow: hidden; position: relative; display: flex; flex-direction: column;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  .statusbar {
+    height: 44px; flex: 0 0 44px; display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 0 28px 4px; font-size: 14px; font-weight: 600;
+  }
+  .statusbar .icons { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--ink); }
+  .notch { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 110px; height: 26px; background: #000; border-radius: 14px; }
+  .nav {
+    flex: 0 0 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+  }
+  .nav .chev { color: var(--red); font-size: 22px; line-height: 1; }
+  .nav .title { font-size: 15px; font-weight: 600; }
+  .reset-btn {
+    border: none; background: #f2f2f7; color: var(--red); font: inherit; font-size: 13px; font-weight: 600;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  }
+  .reset-btn:active { background: #e9e9ee; }
+  .pl-head { padding: 6px 20px 10px; display: flex; gap: 16px; align-items: center; }
+  .pl-art {
+    width: 104px; height: 104px; border-radius: 10px; flex: 0 0 104px;
+    background: linear-gradient(135deg, #fc5c7d, #6a82fb);
+    box-shadow: 0 10px 24px rgba(250,36,60,.25);
+    display: flex; align-items: flex-end; padding: 10px; color: #fff; font-weight: 700; font-size: 15px; line-height: 1.2;
+  }
+  .pl-meta h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .pl-meta .who { color: var(--red); font-size: 14px; margin-top: 2px; }
+  .pl-meta .when { color: var(--sub); font-size: 13px; margin-top: 2px; }
+  .pl-actions { display: flex; gap: 10px; padding: 2px 20px 12px; }
+  .pl-actions button {
+    flex: 1; border: none; font: inherit; font-size: 15px; font-weight: 600; border-radius: 10px;
+    padding: 10px 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px;
+  }
+  .btn-play { background: var(--red); color: #fff; }
+  .btn-shuffle { background: #f2f2f7; color: var(--red); }
+  .btn-shuffle.on { background: #ffe3e8; }
+  .list-wrap { flex: 1; overflow: hidden; position: relative; }
+  .song {
+    display: flex; align-items: center; gap: 12px; padding: 9px 20px 9px 20px;
+    background: #fff; position: relative; cursor: grab; touch-action: none;
+  }
+  .song + .song::before {
+    content: ""; position: absolute; top: 0; left: 68px; right: 0; border-top: 1px solid var(--line);
+  }
+  .song .art { width: 44px; height: 44px; border-radius: 6px; flex: 0 0 44px; }
+  .song .txt { flex: 1; min-width: 0; }
+  .song .t { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .song .a { font-size: 14px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .song .grip { color: #c7c7cc; font-size: 15px; letter-spacing: 1px; padding: 6px 2px; }
+  .song.placeholder { opacity: .35; }
+  .song.placeholder .art, .song.placeholder .txt { visibility: hidden; }
+  .song.placeholder::after {
+    content: ""; position: absolute; inset: 5px 14px; border: 1.5px dashed #d1d1d6; border-radius: 10px;
+  }
+  .ghost {
+    position: absolute; left: 0; top: 0; width: 350px; z-index: 40; pointer-events: none;
+    display: flex; align-items: center; gap: 12px; padding: 9px 14px;
+    background: #fff; border-radius: 12px;
+    box-shadow: 0 16px 34px rgba(0,0,0,.22), 0 3px 8px rgba(0,0,0,.12);
+    transform-origin: center;
+  }
+  .ghost .art { width: 44px; height: 44px; border-radius: 6px; flex: 0 0 44px; }
+  .ghost .t { font-size: 16px; }
+  .ghost .a { font-size: 14px; color: var(--sub); }
+  .slot {
+    flex: 0 0 0; overflow: hidden; transition: flex-basis .22s ease;
+    margin: 0 12px;
+  }
+  .slot.open { flex-basis: 62px; }
+  .slot-inner {
+    height: 54px; margin-top: 4px; border: 1.5px dashed #d1d1d6; border-radius: 12px;
+    display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    color: var(--sub); font-size: 14px; transition: background .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .slot-inner .plus {
+    width: 26px; height: 26px; border-radius: 50%; background: #f2f2f7; color: var(--sub);
+    display: flex; align-items: center; justify-content: center; font-size: 16px; flex: 0 0 26px;
+  }
+  .slot.hot .slot-inner { border-color: var(--red); background: #fff0f2; color: var(--ink); border-style: solid; }
+  .slot.hot .slot-inner .plus { background: var(--red); color: #fff; }
+  .queue {
+    flex: 0 0 auto; margin: 0 12px; display: none;
+  }
+  .queue.show { display: block; }
+  .queue-inner {
+    height: 54px; border-radius: 12px; background: #fff5f6; border: 1px solid #ffd9de;
+    display: flex; align-items: center; gap: 10px; padding: 0 8px 0 14px; margin-bottom: 8px;
+  }
+  .queue-inner .qart { width: 36px; height: 36px; border-radius: 5px; flex: 0 0 36px; }
+  .queue-inner .qt { flex: 1; min-width: 0; }
+  .queue-inner .qt .l { font-size: 11px; font-weight: 700; color: var(--red); text-transform: uppercase; letter-spacing: .06em; }
+  .queue-inner .qt .s { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .queue-inner .more { font-size: 12px; color: var(--sub); white-space: nowrap; }
+  .undo-btn {
+    border: none; background: #fff; color: var(--red); font: inherit; font-size: 13px; font-weight: 700;
+    padding: 7px 12px; border-radius: 999px; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.12);
+  }
+  .nowplaying {
+    flex: 0 0 auto; margin: 4px 12px 10px; background: rgba(248,248,250,.96);
+    border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.13);
+    padding: 10px 14px 12px;
+  }
+  .np-row { display: flex; align-items: center; gap: 12px; }
+  .np-art { width: 46px; height: 46px; border-radius: 7px; flex: 0 0 46px; background: linear-gradient(135deg,#232526,#414345); box-shadow: 0 4px 10px rgba(0,0,0,.25); }
+  .np-txt { flex: 1; min-width: 0; }
+  .np-txt .t { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-txt .a { font-size: 14px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-controls { display: flex; align-items: center; gap: 18px; color: var(--ink); }
+  .np-controls button { border: none; background: none; font: inherit; cursor: pointer; color: var(--ink); padding: 4px; display: flex; }
+  .np-controls svg { display: block; }
+  .np-progress { height: 4px; background: #e3e3e8; border-radius: 2px; margin-top: 10px; overflow: hidden; }
+  .np-progress .fill { height: 100%; width: 0%; background: #8e8e93; border-radius: 2px; }
+  .hint {
+    text-align: center; font-size: 12.5px; color: var(--sub); padding: 8px 20px 2px; transition: opacity .4s ease;
+  }
+  .hint.gone { opacity: 0; }
+  .tabbar {
+    flex: 0 0 62px; border-top: 1px solid var(--line); display: flex; padding: 8px 6px 0;
+    background: rgba(255,255,255,.94);
+  }
+  .tab { flex: 1; text-align: center; font-size: 10px; color: var(--sub); }
+  .tab .ic { font-size: 19px; display: block; margin-bottom: 2px; }
+  .tab.active { color: var(--red); }
+  @media (prefers-reduced-motion: reduce) {
+    .slot, .hint { transition: none !important; }
+    .ghost { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="caption">
+    <h1>Apple Music — Play Next</h1>
+    <p>Drag any song onto the Play Next slot above the player. Let go anywhere else and it springs back.</p>
+  </div>
+
+  <div class="phone" id="phone">
+    <div class="notch"></div>
+    <div class="statusbar"><span>9:41</span><span class="icons">5G&nbsp;&nbsp;▰▰▰&nbsp;&nbsp;🔋</span></div>
+    <div class="nav">
+      <span class="chev">‹</span>
+      <span class="title">Playlist</span>
+      <button class="reset-btn" id="resetBtn" type="button">Reset</button>
+    </div>
+
+    <div class="pl-head">
+      <div class="pl-art">Morning<br>Run</div>
+      <div class="pl-meta">
+        <h2>Morning Run</h2>
+        <div class="who">Mustafa Ali</div>
+        <div class="when">Updated yesterday · 7 songs</div>
+      </div>
+    </div>
+    <div class="pl-actions">
+      <button class="btn-play" id="playBtn" type="button"><span id="playIco">▶</span><span id="playLbl">Play</span></button>
+      <button class="btn-shuffle" id="shuffleBtn" type="button">⤨ Shuffle</button>
+    </div>
+
+    <div class="list-wrap" id="listWrap">
+      <div id="list"></div>
+      <div class="hint" id="hint">Drag a song down to play it next</div>
+    </div>
+
+    <div class="slot" id="slot">
+      <div class="slot-inner">
+        <span class="plus">+</span>
+        <span id="slotText">Play next · after “Midnight City”</span>
+      </div>
+    </div>
+
+    <div class="queue" id="queue">
+      <div class="queue-inner">
+        <div class="qart" id="qArt"></div>
+        <div class="qt">
+          <div class="l">Up next</div>
+          <div class="s" id="qTitle"></div>
+        </div>
+        <span class="more" id="qMore"></span>
+        <button class="undo-btn" id="undoBtn" type="button">Undo</button>
+      </div>
+    </div>
+
+    <div class="nowplaying">
+      <div class="np-row">
+        <div class="np-art"></div>
+        <div class="np-txt">
+          <div class="t">Midnight City</div>
+          <div class="a">M83</div>
+        </div>
+        <div class="np-controls">
+          <button id="prevBtn" type="button" aria-label="Previous">
+            <svg width="22" height="16" viewBox="0 0 22 16"><path d="M3 2v12H1V2h2zm18 0v12L9 8l12-6z" fill="currentColor"/></svg>
+          </button>
+          <button id="npPlayBtn" type="button" aria-label="Play or pause">
+            <svg id="npPlayIco" width="20" height="20" viewBox="0 0 20 20"><path d="M5 3l12 7-12 7V3z" fill="currentColor"/></svg>
+          </button>
+          <button id="nextBtn" type="button" aria-label="Next">
+            <svg width="22" height="16" viewBox="0 0 22 16"><path d="M19 2v12h2V2h-2zM1 2v12l12-6L1 2z" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="np-progress"><div class="fill" id="npFill"></div></div>
+    </div>
+
+    <div class="tabbar">
+      <div class="tab"><span class="ic">⌂</span>Home</div>
+      <div class="tab"><span class="ic">▦</span>New</div>
+      <div class="tab"><span class="ic">📻</span>Radio</div>
+      <div class="tab active"><span class="ic">♫</span>Library</div>
+      <div class="tab"><span class="ic">⌕</span>Search</div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  var REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var SONGS = [
+    { id: "s1", t: "Levitating", a: "Dua Lipa", g: "linear-gradient(135deg,#f6d365,#fda085)" },
+    { id: "s2", t: "Blinding Lights", a: "The Weeknd", g: "linear-gradient(135deg,#ff0844,#ffb199)" },
+    { id: "s3", t: "As It Was", a: "Harry Styles", g: "linear-gradient(135deg,#a1c4fd,#c2e9fb)" },
+    { id: "s4", t: "Heat Waves", a: "Glass Animals", g: "linear-gradient(135deg,#fbc2eb,#a6c1ee)" },
+    { id: "s5", t: "Stay", a: "The Kid LAROI & Justin Bieber", g: "linear-gradient(135deg,#84fab0,#8fd3f4)" },
+    { id: "s6", t: "Good 4 U", a: "Olivia Rodrigo", g: "linear-gradient(135deg,#e0c3fc,#8ec5fc)" },
+    { id: "s7", t: "Peaches", a: "Justin Bieber ft. Daniel Caesar", g: "linear-gradient(135deg,#fddb92,#d1fdff)" }
+  ];
+
+  var listEl = document.getElementById("list");
+  var listWrap = document.getElementById("listWrap");
+  var phone = document.getElementById("phone");
+  var slot = document.getElementById("slot");
+  var slotText = document.getElementById("slotText");
+  var queueEl = document.getElementById("queue");
+  var qArt = document.getElementById("qArt");
+  var qTitle = document.getElementById("qTitle");
+  var qMore = document.getElementById("qMore");
+  var hint = document.getElementById("hint");
+
+  var order = SONGS.slice();      // songs still in the playlist, in order
+  var queue = [];                 // committed Play Next songs, in queue order
+  var history = [];               // {song, index} per commit, for Undo
+
+  function renderList() {
+    listEl.innerHTML = "";
+    order.forEach(function (song) {
+      var row = document.createElement("div");
+      row.className = "song";
+      row.dataset.id = song.id;
+      row.innerHTML =
+        '<div class="art" style="background:' + song.g + '"></div>' +
+        '<div class="txt"><div class="t"></div><div class="a"></div></div>' +
+        '<div class="grip">⠿</div>';
+      row.querySelector(".t").textContent = song.t;
+      row.querySelector(".a").textContent = song.a;
+      row.addEventListener("pointerdown", onDown);
+      listEl.appendChild(row);
+    });
+  }
+
+  function renderQueue() {
+    if (!queue.length) { queueEl.className = "queue"; return; }
+    queueEl.className = "queue show";
+    qArt.style.background = queue[0].g;
+    qTitle.textContent = queue[0].t + " — " + queue[0].a;
+    qMore.textContent = queue.length > 1 ? "+" + (queue.length - 1) + " more" : "";
+  }
+
+  /* ---------- drag ---------- */
+  var drag = null;
+
+  function phoneRect() { return phone.getBoundingClientRect(); }
+
+  function onDown(e) {
+    if (drag) return;
+    var row = e.currentTarget;
+    var id = row.dataset.id;
+    var song = null;
+    order.forEach(function (s) { if (s.id === id) song = s; });
+    if (!song) return;
+    drag = {
+      song: song, row: row, pointerId: e.pointerId,
+      startX: e.clientX, startY: e.clientY,
+      rowRect: row.getBoundingClientRect(),
+      active: false, ghost: null, hot: false
+    };
+    row.setPointerCapture(e.pointerId);
+    row.addEventListener("pointermove", onMove);
+    row.addEventListener("pointerup", onUp);
+    row.addEventListener("pointercancel", onUp);
+  }
+
+  function beginDrag() {
+    var d = drag, pr = phoneRect();
+    d.active = true;
+    var g = document.createElement("div");
+    g.className = "ghost";
+    g.innerHTML = '<div class="art" style="background:' + d.song.g + '"></div>' +
+      '<div><div class="t"></div><div class="a"></div></div>';
+    g.querySelector(".t").textContent = d.song.t;
+    g.querySelector(".a").textContent = d.song.a;
+    g.style.left = (d.rowRect.left - pr.left + 6) + "px";
+    g.style.top = (d.rowRect.top - pr.top) + "px";
+    g.style.width = (d.rowRect.width - 12) + "px";
+    phone.appendChild(g);
+    d.ghost = g;
+    d.row.classList.add("placeholder");
+    slot.classList.add("open");
+    hint.classList.add("gone");
+    if (!REDUCED) {
+      g.style.transform = "scale(1.02)";
+      g.style.transition = "transform .15s ease";
+    }
+  }
+
+  function onMove(e) {
+    var d = drag;
+    if (!d || e.pointerId !== d.pointerId) return;
+    var dx = e.clientX - d.startX, dy = e.clientY - d.startY;
+    if (!d.active) {
+      if (Math.abs(dy) < 9 && Math.abs(dx) < 9) return;
+      beginDrag();
+    }
+    var pr = phoneRect();
+    var top = d.rowRect.top - pr.top + dy;
+    var left = d.rowRect.left - pr.left + 6 + dx * 0.12;
+    d.ghost.style.top = top + "px";
+    d.ghost.style.left = left + "px";
+    // hot test: ghost centre inside the slot
+    var sr = slot.getBoundingClientRect();
+    var cx = d.ghost.getBoundingClientRect().left + d.ghost.offsetWidth / 2;
+    var cy = d.ghost.getBoundingClientRect().top + d.ghost.offsetHeight / 2;
+    var hot = slot.classList.contains("open") &&
+      cx > sr.left - 6 && cx < sr.right + 6 && cy > sr.top - 26 && cy < sr.bottom + 10;
+    if (hot !== d.hot) {
+      d.hot = hot;
+      slot.classList.toggle("hot", hot);
+      slotText.textContent = hot ? "Release to play next" : "Play next · after “Midnight City”";
+    }
+  }
+
+  function endDrag(commit) {
+    var d = drag;
+    drag = null;
+    d.row.removeEventListener("pointermove", onMove);
+    d.row.removeEventListener("pointerup", onUp);
+    d.row.removeEventListener("pointercancel", onUp);
+    if (!d.active) return;
+    var ghost = d.ghost, pr = phoneRect();
+
+    function cleanup() {
+      if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+      d.row.classList.remove("placeholder");
+      slot.classList.remove("open");
+      slot.classList.remove("hot");
+      slotText.textContent = "Play next · after “Midnight City”";
+    }
+
+    if (commit) {
+      var sr = slot.getBoundingClientRect();
+      var targetTop = sr.top - pr.top + 4;
+      var targetLeft = sr.left - pr.left;
+      if (REDUCED) {
+        applyCommit(d);
+        cleanup();
+      } else {
+        ghost.style.transition = "top .18s ease, left .18s ease, opacity .18s ease";
+        ghost.style.top = targetTop + "px";
+        ghost.style.left = targetLeft + "px";
+        ghost.style.width = sr.width + "px";
+        ghost.style.opacity = "0.4";
+        setTimeout(function () { applyCommit(d); cleanup(); }, 180);
+      }
+    } else {
+      if (REDUCED) { cleanup(); }
+      else {
+        ghost.style.transition = "top .22s cubic-bezier(.2,.8,.3,1.2), left .22s ease";
+        ghost.style.top = (d.rowRect.top - pr.top) + "px";
+        ghost.style.left = (d.rowRect.left - pr.left + 6) + "px";
+        setTimeout(cleanup, 225);
+      }
+    }
+  }
+
+  function onUp(e) {
+    var d = drag;
+    if (!d || e.pointerId !== d.pointerId) return;
+    endDrag(d.active && d.hot);
+  }
+
+  function applyCommit(d) {
+    var idx = -1;
+    order.forEach(function (s, i) { if (s.id === d.song.id) idx = i; });
+    if (idx < 0) return;
+    order.splice(idx, 1);
+    queue.push(d.song);
+    history.push({ song: d.song, index: idx });
+    renderList();
+    renderQueue();
+  }
+
+  document.getElementById("undoBtn").addEventListener("click", function () {
+    var last = history.pop();
+    if (!last) return;
+    var qi = queue.indexOf(last.song);
+    if (qi >= 0) queue.splice(qi, 1);
+    var at = Math.min(last.index, order.length);
+    order.splice(at, 0, last.song);
+    renderList();
+    renderQueue();
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    order = SONGS.slice();
+    queue = [];
+    history = [];
+    renderList();
+    renderQueue();
+    hint.classList.remove("gone");
+    stopProgress();
+    setPlayingUI(false);
+  });
+
+  /* ---------- playback chrome (all functional) ---------- */
+  var playing = false, progress = 0, timer = null;
+  var npPlayIco = document.getElementById("npPlayIco");
+  var npFill = document.getElementById("npFill");
+  var playIco = document.getElementById("playIco");
+  var playLbl = document.getElementById("playLbl");
+
+  function setPlayingUI(on) {
+    npPlayIco.innerHTML = on
+      ? '<path d="M4 3h4v14H4zM12 3h4v14h-4z" fill="currentColor"/>'
+      : '<path d="M5 3l12 7-12 7V3z" fill="currentColor"/>';
+    playIco.textContent = on ? "❚❚" : "▶";
+    playLbl.textContent = on ? "Pause" : "Play";
+  }
+  function startProgress() {
+    stopProgress();
+    timer = setInterval(function () {
+      progress = Math.min(100, progress + 0.35);
+      npFill.style.width = progress + "%";
+      if (progress >= 100) stopProgress();
+    }, 100);
+  }
+  function stopProgress() { if (timer) { clearInterval(timer); timer = null; } }
+  function togglePlay() {
+    playing = !playing;
+    setPlayingUI(playing);
+    if (playing) startProgress(); else stopProgress();
+  }
+  document.getElementById("npPlayBtn").addEventListener("click", togglePlay);
+  document.getElementById("playBtn").addEventListener("click", togglePlay);
+  document.getElementById("nextBtn").addEventListener("click", function () {
+    if (queue.length) {
+      var next = queue.shift();
+      history = history.filter(function (h) { return h.song !== next; });
+      renderQueue();
+    }
+    progress = 0; npFill.style.width = "0%";
+    if (playing) startProgress();
+  });
+  document.getElementById("prevBtn").addEventListener("click", function () {
+    progress = 0; npFill.style.width = "0%";
+    if (playing) startProgress();
+  });
+  document.getElementById("shuffleBtn").addEventListener("click", function () {
+    this.classList.toggle("on");
+  });
+
+  renderList();
+  renderQueue();
+})();
+</script>
+</body>
+</html>

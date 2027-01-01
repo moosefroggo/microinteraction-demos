@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon — Combine deliveries</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:"Amazon Ember",-apple-system,"Segoe UI",Arial,sans-serif;background:#d5d9d9;display:flex;flex-direction:column;align-items:center;padding:18px 10px 28px;color:#0f1111}
+  .phone{width:390px;max-width:100%;background:#eaeded;border-radius:26px;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.28);position:relative}
+  /* Amazon header */
+  .hdr{background:#131921;padding:10px 12px 8px;color:#fff}
+  .hdr-row{display:flex;align-items:center;gap:14px}
+  .logo{font-size:21px;font-weight:700;letter-spacing:-.5px}
+  .logo span{color:#f08804}
+  .logo .smile{display:block;height:6px;border-bottom:2px solid #f08804;border-radius:0 0 50% 50%;margin-top:-5px}
+  .hdr-icons{margin-left:auto;display:flex;gap:16px;font-size:12px;align-items:center}
+  .cart{position:relative;font-size:20px}
+  .cart b{position:absolute;top:-6px;right:-8px;color:#f08804;font-size:13px}
+  .search{display:flex;margin-top:9px;border-radius:6px;overflow:hidden}
+  .search input{flex:1;border:0;padding:10px;font-size:14px;outline:none}
+  .search button{border:0;background:#febd69;width:46px;font-size:16px;cursor:pointer}
+  .deliver{background:#37475a;color:#fff;font-size:12.5px;padding:7px 12px}
+  .deliver b{font-size:13px}
+  /* Body */
+  .body{padding:12px 12px 16px;min-height:520px}
+  h1{font-size:19px;font-weight:700;margin:2px 2px 4px}
+  .summary{margin:0 2px 10px;font-size:13.5px;color:#333;min-height:20px;transition:color .15s}
+  .summary.preview{color:#067d62;font-weight:700}
+  .summary b{color:#b12704}
+  .summary.preview b{color:#067d62}
+  .hint{font-size:12.5px;color:#565959;margin:0 2px 10px}
+  .group{background:#fff;border:1px solid #d5d9d9;border-radius:8px;padding:12px;margin-bottom:10px;touch-action:none;user-select:none;cursor:grab;position:relative;transition:box-shadow .18s,border-color .18s,transform .18s}
+  .group .day{color:#067d62;font-size:16.5px;font-weight:700;margin-bottom:8px}
+  .group.merged-card .day{color:#067d62}
+  .item{display:flex;gap:10px;align-items:center;padding:5px 0}
+  .thumb{width:52px;height:52px;border-radius:6px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:15px}
+  .t1{background:#4a6fa5}.t2{background:#b07d4f}.t3{background:#5b8c5a}
+  .item .name{font-size:14px;line-height:1.25}
+  .item .price{font-size:13px;color:#b12704;margin-top:2px}
+  .fee{font-size:12.5px;color:#565959;margin-top:8px;border-top:1px solid #eaeded;padding-top:7px;display:flex;justify-content:space-between}
+  .group.dragging{cursor:grabbing;z-index:20;box-shadow:0 16px 32px rgba(0,0,0,.30);transition:none;opacity:.97}
+  .group.target{border-color:#067d62;box-shadow:0 0 0 2px #067d62 inset,0 6px 18px rgba(6,125,98,.18)}
+  .group.target .day::after{content:" — release to combine";font-size:12.5px;color:#067d62}
+  .group .combine-btn{margin-top:9px;background:#ffd814;border:1px solid #fcd200;border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;font-family:inherit}
+  .group .combine-btn:active{background:#f7ca00}
+  .split-btn{margin-top:9px;background:#fff;border:1px solid #888c8c;border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;font-family:inherit;box-shadow:0 1px 2px rgba(15,17,17,.15)}
+  .checkout{width:100%;background:#ffd814;border:1px solid #fcd200;border-radius:999px;padding:11px;font-size:14.5px;cursor:pointer;font-family:inherit;margin-top:2px}
+  .checkout:active{background:#f7ca00}
+  .toast{position:absolute;left:12px;right:12px;bottom:14px;background:#0f1111;color:#fff;border-radius:8px;padding:11px 14px;font-size:13.5px;display:none;align-items:center;gap:10px;box-shadow:0 8px 22px rgba(0,0,0,.35);z-index:40}
+  .toast.show{display:flex}
+  .toast button{margin-left:auto;background:none;border:0;color:#7fb8ff;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit}
+  .controls{margin-top:14px;display:flex;gap:10px;align-items:center}
+  .controls button{background:#fff;border:1px solid #888c8c;border-radius:999px;padding:8px 16px;font-size:13.5px;cursor:pointer;font-family:inherit;box-shadow:0 1px 2px rgba(15,17,17,.15)}
+  .note{margin-top:10px;font-size:12px;color:#444;max-width:390px;text-align:center;line-height:1.45}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="hdr">
+    <div class="hdr-row">
+      <div class="logo">amazon<span>.</span><span class="smile"></span></div>
+      <div class="hdr-icons"><span>Sign in</span><span class="cart">🛒<b>3</b></span></div>
+    </div>
+    <div class="search"><input value="Search Amazon" readonly aria-label="Search"><button aria-label="Search">🔍</button></div>
+  </div>
+  <div class="deliver">Deliver to Mustafa — <b>Austin 78754</b></div>
+
+  <div class="body">
+    <h1>Checkout</h1>
+    <p class="summary" id="summary"></p>
+    <p class="hint">Drag one delivery onto another to get everything in a single delivery.</p>
+    <div id="groups"></div>
+    <button class="checkout" id="checkoutBtn">Place your order</button>
+  </div>
+
+  <div class="toast" id="toast"><span id="toastText"></span><button id="undoBtn">Undo</button></div>
+</div>
+
+<div class="controls"><button id="resetBtn">↺ Reset / replay</button></div>
+<p class="note">Drag a delivery card onto another: the combined day and the fee you save preview while you hold it. Let go away from a card and it springs back. A merged delivery can be split again.</p>
+
+<script>
+(function(){
+  var FEE = 5.99;
+  var ITEMS = {
+    cable:   {name:"USB-C charging cable, 6 ft (2-pack)", price:"$12.99", cls:"t1", label:"USB-C", day:"Fri, Jan 2"},
+    notebook:{name:"Lined notebook set, 3-pack",          price:"$18.49", cls:"t2", label:"A5",    day:"Sat, Jan 3"},
+    filter:  {name:"Replacement water filter, 2-pack",   price:"$24.99", cls:"t3", label:"H₂O",   day:"Mon, Jan 5"}
+  };
+  var COMBINED_DAY = "Sat, Jan 3";
+  var initial = [["cable"],["notebook"],["filter"]];
+  var groups, undoStack = [];
+
+  var groupsEl = document.getElementById('groups');
+  var summaryEl = document.getElementById('summary');
+  var toastEl = document.getElementById('toast');
+  var toastText = document.getElementById('toastText');
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function money(n){ return "$" + n.toFixed(2); }
+  function totalFees(){ return groups.length * FEE; }
+
+  function groupDay(g){
+    if(g.length === 1) return ITEMS[g[0]].day;
+    return COMBINED_DAY;
+  }
+  function dayLabel(g){
+    return (g.length > 1 ? "Arriving together " : "Arriving ") + groupDay(g);
+  }
+
+  function renderSummary(preview){
+    if(preview){
+      summaryEl.className = "summary preview";
+      summaryEl.innerHTML = preview;
+    } else {
+      summaryEl.className = "summary";
+      summaryEl.innerHTML = groups.length + (groups.length===1 ? " delivery" : " deliveries") +
+        " · Delivery fees <b>" + money(totalFees()) + "</b>";
+    }
+  }
+
+  function render(){
+    groupsEl.innerHTML = "";
+    groups.forEach(function(g, gi){
+      var card = document.createElement('div');
+      card.className = "group" + (g.length>1 ? " merged-card" : "");
+      card.dataset.index = gi;
+      var html = '<div class="day">' + dayLabel(g) + '</div>';
+      g.forEach(function(id){
+        var it = ITEMS[id];
+        html += '<div class="item"><div class="thumb ' + it.cls + '">' + it.label + '</div>' +
+                '<div><div class="name">' + it.name + '</div><div class="price">' + it.price + '</div></div></div>';
+      });
+      html += '<div class="fee"><span>Delivery</span><span>' + money(FEE) + '</span></div>';
+      if(g.length > 1){
+        html += '<button class="split-btn" data-split="' + gi + '">Split this delivery</button>';
+      } else if(groups.length > 1){
+        html += '<button class="combine-btn" data-combine="' + gi + '">Combine deliveries</button>';
+      }
+      card.innerHTML = html;
+      groupsEl.appendChild(card);
+      attachDrag(card, gi);
+    });
+    renderSummary(null);
+  }
+
+  function snapshot(){ return groups.map(function(g){ return g.slice(); }); }
+
+  function showToast(msg){
+    toastText.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(function(){ toastEl.classList.remove('show'); }, 5000);
+  }
+
+  function mergeInto(srcIdx, dstIdx){
+    if(srcIdx === dstIdx) return;
+    undoStack.push(snapshot());
+    var moving = groups[srcIdx];
+    groups[dstIdx] = groups[dstIdx].concat(moving);
+    groups.splice(srcIdx, 1);
+    render();
+    showToast("Combined into one delivery · " + COMBINED_DAY + " · You saved " + money(FEE));
+  }
+
+  function splitGroup(gi){
+    undoStack.push(snapshot());
+    var g = groups[gi];
+    var singles = g.map(function(id){ return [id]; });
+    groups.splice.apply(groups, [gi, 1].concat(singles));
+    render();
+    showToast("Delivery split back into " + g.length + " deliveries");
+  }
+
+  groupsEl.addEventListener('click', function(e){
+    var c = e.target.closest('[data-combine]');
+    if(c){
+      var gi = parseInt(c.dataset.combine, 10);
+      var dst = (gi === 0) ? 1 : 0;
+      mergeInto(gi, dst);
+      return;
+    }
+    var s = e.target.closest('[data-split]');
+    if(s){ splitGroup(parseInt(s.dataset.split, 10)); }
+  });
+
+  document.getElementById('undoBtn').addEventListener('click', function(){
+    if(undoStack.length){
+      groups = undoStack.pop();
+      render();
+    }
+    toastEl.classList.remove('show');
+  });
+
+  document.getElementById('checkoutBtn').addEventListener('click', function(){
+    showToast(groups.length === 1
+      ? "Order placed · 1 delivery on " + COMBINED_DAY
+      : "Order placed · " + groups.length + " deliveries");
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    groups = snapshot.call ? initial.map(function(g){return g.slice();}) : initial;
+    undoStack = [];
+    toastEl.classList.remove('show');
+    render();
+  });
+
+  /* ---- Drag: contact lifts, proximity previews, release commits or springs back ---- */
+  function attachDrag(card, gi){
+    card.addEventListener('pointerdown', function(e){
+      if(e.target.closest('button')) return;
+      e.preventDefault();
+      var startY = e.clientY, startX = e.clientX;
+      var dy = 0, dx = 0, targetIdx = -1;
+      var rect = card.getBoundingClientRect();
+      card.classList.add('dragging');
+      card.setPointerCapture(e.pointerId);
+
+      function previewFor(idx){
+        if(idx < 0){ renderSummary(null); return; }
+        var after = (groups.length - 1) * FEE;
+        renderSummary("Release to combine · Arrives together <b>" + COMBINED_DAY + "</b> · Save <b>" + money(totalFees() - after) + "</b>");
+      }
+
+      function move(ev){
+        dy = ev.clientY - startY;
+        dx = ev.clientX - startX;
+        card.style.transform = "translate(" + dx*0.25 + "px," + dy + "px) scale(1.02)";
+        var cx = rect.left + rect.width/2 + dx*0.25;
+        var cy = rect.top + rect.height/2 + dy;
+        targetIdx = -1;
+        groupsEl.querySelectorAll('.group').forEach(function(other){
+          var oi = parseInt(other.dataset.index, 10);
+          if(oi === gi){ other.classList.remove('target'); return; }
+          var r = other.getBoundingClientRect();
+          var hit = cx > r.left - 6 && cx < r.right + 6 && cy > r.top - 14 && cy < r.bottom + 14;
+          other.classList.toggle('target', hit);
+          if(hit) targetIdx = oi;
+        });
+        previewFor(targetIdx);
+      }
+
+      function up(ev){
+        card.removeEventListener('pointermove', move);
+        card.removeEventListener('pointerup', up);
+        card.removeEventListener('pointercancel', up);
+        card.classList.remove('dragging');
+        groupsEl.querySelectorAll('.group').forEach(function(o){ o.classList.remove('target'); });
+        if(targetIdx >= 0){
+          card.style.transform = "";
+          mergeInto(gi, targetIdx);
+        } else {
+          if(reduced){ card.style.transform = ""; renderSummary(null); }
+          else {
+            card.style.transition = "transform .28s cubic-bezier(.2,.9,.3,1.2)";
+            card.style.transform = "translate(0,0)";
+            setTimeout(function(){ card.style.transition=""; card.style.transform=""; }, 300);
+            renderSummary(null);
+          }
+        }
+      }
+
+      card.addEventListener('pointermove', move);
+      card.addEventListener('pointerup', up);
+      card.addEventListener('pointercancel', up);
+    });
+  }
+
+  groups = initial.map(function(g){ return g.slice(); });
+  render();
+})();
+</script>
+</body>
+</html>

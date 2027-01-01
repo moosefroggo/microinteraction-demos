@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Todoist — Reschedule by dragging onto the week</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#e8e6e3;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;padding:22px 10px 30px;color:#202020}
+.phone{width:390px;max-width:96vw;height:780px;background:#fff;border-radius:36px;overflow:hidden;position:relative;box-shadow:0 18px 50px rgba(0,0,0,.28),0 0 0 10px #111}
+.top{height:54px;display:flex;align-items:center;gap:16px;padding:0 18px;border-bottom:1px solid #eee}
+.burger{font-size:19px;color:#444}.top b{font-size:16px;font-weight:600}.top .sp{flex:1}
+.ic{color:#666;font-size:18px}
+.head{padding:16px 20px 6px}.head h1{font-size:24px;font-weight:700}.head p{color:#808080;font-size:13px;margin-top:2px}
+.sec{padding:14px 20px 4px;font-size:13px;font-weight:600;color:#202020}
+.task{display:flex;gap:11px;align-items:flex-start;padding:11px 20px;border-bottom:1px solid #f3f3f3;background:#fff;position:relative}
+.ring{width:19px;height:19px;border:2px solid #b8b8b8;border-radius:50%;flex:none;margin-top:1px}
+.ring.red{border-color:#db4c3f}.ring.blue{border-color:#4073d6}.ring.orange{border-color:#e08a1e}
+.task .t{font-size:15px;line-height:1.25}.task .m{font-size:12px;color:#888;margin-top:3px;display:flex;gap:8px;align-items:center}
+.chip{color:#058527;font-weight:600}.chip.moved{color:#db4c3f}
+#target{cursor:grab;touch-action:none;z-index:5}
+#target .hint{font-size:11px;color:#db4c3f;margin-top:3px}
+#target.lifted{box-shadow:0 14px 28px rgba(0,0,0,.22);border-radius:12px;cursor:grabbing}
+#target.selected{outline:2px solid #db4c3f;outline-offset:-2px;border-radius:10px}
+.add{padding:12px 20px;color:#808080;font-size:14px}.add span{color:#db4c3f;font-size:17px;margin-right:8px}
+.fab{position:absolute;right:18px;bottom:96px;width:52px;height:52px;border-radius:50%;background:#db4c3f;color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(219,76,63,.4);z-index:3}
+.nav{position:absolute;left:0;right:0;bottom:0;height:58px;background:#fafafa;border-top:1px solid #eee;display:flex;justify-content:space-around;align-items:center;font-size:20px;color:#777;z-index:3}
+.nav .on{color:#db4c3f}
+/* week dock */
+#dock{position:absolute;left:0;right:0;bottom:58px;background:#fff;border-top:1px solid #e6e6e6;box-shadow:0 -10px 28px rgba(0,0,0,.13);padding:10px 10px 12px;transform:translateY(112%);transition:transform .28s cubic-bezier(.2,.8,.25,1);z-index:6}
+#dock.show{transform:translateY(0)}
+#preview{text-align:center;font-size:13px;font-weight:600;color:#202020;padding:2px 0 9px;min-height:22px}
+#preview small{display:block;font-weight:400;color:#888;font-size:11px;margin-top:1px}
+#days{display:flex;gap:5px}
+.day{flex:1;border:1px solid #eee;border-radius:11px;padding:7px 0 6px;text-align:center;background:#fafafa;transition:background .12s,border-color .12s,transform .12s}
+.day .dow{font-size:10px;color:#888;text-transform:uppercase;letter-spacing:.04em}
+.day .num{font-size:17px;font-weight:700;margin:1px 0}
+.day .cnt{font-size:10px;color:#888}
+.day .dots{height:5px;margin-top:3px}.day .dots i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#cfcfcf;margin:0 1px}
+.day.hot{background:#fdecea;border-color:#db4c3f;transform:translateY(-5px)}
+.day.hot .cnt{color:#db4c3f;font-weight:700}
+.day.orig{background:#eef6ee;border-color:#058527}
+#cancelZone{text-align:center;font-size:11px;color:#888;padding-top:8px}
+#toast{position:absolute;left:16px;right:16px;bottom:76px;background:#202020;color:#fff;border-radius:10px;padding:12px 14px;font-size:14px;display:none;align-items:center;z-index:9}
+#toast.show{display:flex}#toast button{margin-left:auto;background:none;border:0;color:#ff8a80;font-weight:700;font-size:14px;cursor:pointer}
+#reset{margin-top:14px;background:#202020;color:#fff;border:0;border-radius:999px;padding:9px 18px;font-size:13px;cursor:pointer}
+.note{margin-top:10px;font-size:12px;color:#666;text-align:center;max-width:390px;line-height:1.5}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<div class="phone" id="phone">
+  <div class="top"><span class="burger">☰</span><b>Today</b><span class="sp"></span><span class="ic">⌕</span><span class="ic">⋯</span></div>
+  <div class="head"><h1>Today</h1><p>Fri 1 Jan · 5 tasks</p></div>
+
+  <div class="sec">Overdue</div>
+  <div class="task"><span class="ring orange"></span><div><div class="t">Water the plants</div><div class="m"><span class="chip" style="color:#cc7016">Yesterday</span></div></div></div>
+
+  <div class="sec">Today</div>
+  <div class="task" id="target">
+    <span class="ring red"></span>
+    <div style="flex:1"><div class="t">Send revised invoice to Priya</div>
+      <div class="m"><span class="chip" id="dateChip">Today</span><span>🏷 Work</span><span>⚑ P1</span></div>
+      <div class="hint">Drag me down to the week ↓</div>
+    </div>
+  </div>
+  <div class="task"><span class="ring blue"></span><div><div class="t">Review Maya's onboarding doc</div><div class="m"><span>11:00</span><span>🏷 Work</span></div></div></div>
+  <div class="task"><span class="ring"></span><div><div class="t">Book dentist appointment</div><div class="m"><span>🏷 Personal</span></div></div></div>
+  <div class="task"><span class="ring blue"></span><div><div class="t">Standup notes for the team</div><div class="m"><span>09:30</span><span>🏷 Work</span></div></div></div>
+  <div class="add"><span>＋</span>Add task</div>
+
+  <div class="fab">＋</div>
+
+  <div id="dock">
+    <div id="preview">Slide across a day<small>Release to move it · slide back up to cancel</small></div>
+    <div id="days"></div>
+    <div id="cancelZone">Release above this strip to cancel — it stays on Today</div>
+  </div>
+
+  <div id="toast"><span id="toastText">Moved</span><button id="undo">Undo</button></div>
+  <div class="nav"><span class="on">⌂</span><span>▦</span><span>🔍</span><span>☰</span></div>
+</div>
+<button id="reset">↺ Reset study</button>
+<p class="note">Drag the invoice task down: the week rises to meet it and each day shows its load as you slide across it. Release on a day to move it, release above the strip to cancel. No drag? Tap the task, then tap a day.</p>
+
+<script>
+const target=document.getElementById('target'),dock=document.getElementById('dock'),daysEl=document.getElementById('days'),
+preview=document.getElementById('preview'),chip=document.getElementById('dateChip'),toast=document.getElementById('toast'),toastText=document.getElementById('toastText');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const days=[
+ {dow:'Fri',num:1,label:'Today',count:5},
+ {dow:'Sat',num:2,label:'Tomorrow',count:2},
+ {dow:'Sun',num:3,label:'Sun 3 Jan',count:0},
+ {dow:'Mon',num:4,label:'Mon 4 Jan',count:4},
+ {dow:'Tue',num:5,label:'Tue 5 Jan',count:3},
+ {dow:'Wed',num:6,label:'Wed 6 Jan',count:6},
+ {dow:'Thu',num:7,label:'Thu 7 Jan',count:1}];
+let current=0,hot=-1,dragging=false,selected=false,startY=0,dy=0;
+days.forEach((d,i)=>{const el=document.createElement('div');el.className='day'+(i===0?' orig':'');el.dataset.i=i;
+ el.innerHTML=`<div class="dow">${d.dow}</div><div class="num">${d.num}</div><div class="cnt">${d.count===0?'Free':d.count+' task'+(d.count>1?'s':'')}</div><div class="dots">${'<i></i>'.repeat(Math.min(d.count,4))}</div>`;
+ el.addEventListener('click',()=>{if(selected||dragging) commit(i)});daysEl.appendChild(el);});
+const dayEls=[...daysEl.children];
+function loadWord(c){return c===0?'nothing on it yet':c<=2?'a light day':c<=4?'a busy day':'a packed day'}
+function setHot(i){
+ if(i===hot)return;hot=i;dayEls.forEach((e,j)=>e.classList.toggle('hot',j===i));
+ if(i<0){preview.innerHTML='Slide across a day<small>Release to move it · slide back up to cancel</small>';return}
+ const d=days[i];
+ preview.innerHTML=(i===current?'Stay on '+d.label:'Move to '+d.label)+`<small>${d.label} · ${d.count} task${d.count===1?'':'s'} — ${loadWord(d.count)}</small>`;}
+function commit(i){
+ if(i===current){cancelDrag();return}
+ const from=days[current].label;current=i;chip.textContent=days[i].label;chip.classList.add('moved');
+ target.querySelector('.hint').textContent='Moved from '+from;
+ toastText.textContent='Moved to '+days[i].label;toast.classList.add('show');
+ setTimeout(()=>toast.classList.remove('show'),5000);endDrag();}
+function endDrag(){dragging=false;selected=false;target.classList.remove('lifted','selected');target.style.transform='';dock.classList.remove('show');setHot(-1)}
+function cancelDrag(){endDrag()}
+target.addEventListener('pointerdown',e=>{
+ dragging=true;selected=false;startY=e.clientY;dy=0;target.setPointerCapture(e.pointerId);
+ target.classList.add('lifted');dock.classList.add('show');});
+target.addEventListener('pointermove',e=>{
+ if(!dragging)return;dy=e.clientY-startY;
+ const lift=reduced?0:Math.max(-6,Math.min(dy,150));
+ target.style.transform=`translateY(${lift}px) scale(${reduced?1:1.02})`;
+ if(dy>34){ // over the dock: choose day by horizontal position
+   const r=daysEl.getBoundingClientRect(),rel=(e.clientX-r.left)/r.width;
+   setHot(Math.max(0,Math.min(6,Math.floor(rel*7))));
+ } else setHot(-1);});
+target.addEventListener('pointerup',e=>{
+ if(!dragging)return;
+ if(hot>=0&&dy>34){commit(hot);return}
+ if(dy<=10&&Math.abs(e.clientX)>0){ // a tap: select and keep the dock open for a tap-to-move
+   dragging=false;selected=true;target.classList.remove('lifted');target.style.transform='';target.classList.add('selected');return}
+ cancelDrag();});
+target.addEventListener('pointercancel',cancelDrag);
+document.getElementById('undo').addEventListener('click',()=>{current=0;chip.textContent='Today';chip.classList.remove('moved');target.querySelector('.hint').textContent='Drag me down to the week ↓';toast.classList.remove('show')});
+document.getElementById('reset').addEventListener('click',()=>{current=0;chip.textContent='Today';chip.classList.remove('moved');target.querySelector('.hint').textContent='Drag me down to the week ↓';toast.classList.remove('show');endDrag()});
+</script></body></html>

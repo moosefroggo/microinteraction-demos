@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apple Podcasts — Set a sleep timer by pulling in the end</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{background:#e9e7ee;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:#1c1c1e;display:flex;flex-direction:column;align-items:center;padding:22px 12px 40px}
+  .hint{max-width:390px;width:100%;font-size:13px;line-height:1.45;color:#48484a;margin:0 2px 12px}
+  .hint b{color:#1c1c1e}
+  .phone{width:390px;max-width:100%;background:#fff;border-radius:44px;box-shadow:0 18px 50px rgba(28,20,60,.22),0 0 0 1px rgba(0,0,0,.06);overflow:hidden;position:relative}
+  .grab{width:38px;height:5px;border-radius:3px;background:#d1d1d6;margin:10px auto 4px}
+  .screen{padding:8px 28px 30px}
+  /* artwork */
+  .art{width:252px;height:252px;margin:14px auto 8px;border-radius:12px;background:linear-gradient(145deg,#2b1055 0%,#6d28a8 52%,#c026d3 100%);position:relative;box-shadow:0 12px 28px rgba(109,40,168,.35);display:flex;align-items:flex-end;padding:18px}
+  .art::before{content:"";position:absolute;inset:0;border-radius:12px;background:radial-gradient(circle at 78% 22%,rgba(255,255,255,.35),transparent 42%)}
+  .art .waves{position:absolute;left:18px;right:18px;top:64px;display:flex;gap:5px;align-items:center}
+  .art .waves i{flex:1;background:rgba(255,255,255,.85);border-radius:3px}
+  .art span{position:relative;color:#fff;font-weight:700;font-size:21px;line-height:1.15;letter-spacing:-.02em}
+  .art small{position:relative;display:block;color:rgba(255,255,255,.75);font-weight:600;font-size:12px;margin-top:5px;letter-spacing:.04em;text-transform:none}
+  .title{text-align:center;margin-top:16px}
+  .title h1{font-size:19px;line-height:1.25;margin:0;letter-spacing:-.02em;font-weight:700}
+  .title p{margin:4px 0 0;font-size:16px;color:#6d28a8;font-weight:600}
+  .date{text-align:center;color:#8e8e93;font-size:13px;margin-top:3px}
+  /* timeline */
+  .tl{margin-top:26px}
+  .trackwrap{position:relative;height:44px;display:flex;align-items:center;touch-action:none}
+  .track{position:relative;height:5px;border-radius:3px;background:#e5e0ef;width:100%}
+  .played{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#7c3aed;width:38.3%}
+  .kept{position:absolute;top:0;bottom:0;border-radius:3px;background:#c9b8ec}
+  .lost{position:absolute;top:0;bottom:0;right:0;border-radius:0 3px 3px 0;background:repeating-linear-gradient(45deg,#ece7f7 0 5px,#ddd2f2 5px 10px)}
+  .chap{position:absolute;top:-3px;width:2px;height:11px;background:#fff;box-shadow:0 0 0 1px rgba(124,58,237,.25);border-radius:1px}
+  .endcap{position:absolute;right:-2px;top:50%;width:10px;height:10px;border-radius:50%;background:#c9b8ec;transform:translate(50%,-50%)}
+  .handle{position:absolute;top:50%;width:46px;height:46px;margin-left:-23px;transform:translateY(-50%);border-radius:50%;background:#fff;border:1.5px solid #7c3aed;box-shadow:0 3px 10px rgba(76,29,149,.28);display:flex;align-items:center;justify-content:center;cursor:grab;z-index:3;transition:transform .16s ease,background .16s ease}
+  .handle svg{width:21px;height:21px;fill:#7c3aed;pointer-events:none}
+  .handle.on{cursor:grabbing;background:#7c3aed;transform:translateY(-50%) scale(1.14)}
+  .handle.on svg{fill:#fff}
+  .times{display:flex;justify-content:space-between;font-size:12.5px;color:#8e8e93;font-variant-numeric:tabular-nums;margin-top:2px;min-height:16px}
+  .times .stop{color:#6d28a8;font-weight:600}
+  /* sleep readout */
+  .sleep{margin-top:14px;min-height:52px;border-radius:14px;background:#f5f1fc;padding:10px 14px;display:flex;align-items:center;gap:10px}
+  .sleep svg{width:20px;height:20px;fill:#7c3aed;flex:none}
+  .sleep .main{font-size:15px;font-weight:600;letter-spacing:-.01em}
+  .sleep .sub{font-size:13px;color:#6e6e73;margin-top:1px}
+  .sleep.off{background:#f2f2f7}.sleep.off svg{fill:#aeaeb2}.sleep.off .main{color:#6e6e73;font-weight:500}
+  /* transport */
+  .transport{display:flex;align-items:center;justify-content:space-between;margin-top:20px;padding:0 16px}
+  .transport button{background:none;border:0;padding:8px;cursor:pointer;color:#1c1c1e}
+  .transport svg{display:block;fill:#1c1c1e}
+  .play{width:62px;height:62px}
+  .side{width:44px;height:44px}
+  .vol{display:flex;align-items:center;gap:10px;margin-top:16px}
+  .vol svg{width:17px;height:17px;fill:#c7c7cc;flex:none}
+  .vol .bar{flex:1;height:5px;border-radius:3px;background:#e5e5ea;position:relative}
+  .vol .bar i{position:absolute;left:0;top:0;bottom:0;width:55%;border-radius:3px;background:#aeaeb2}
+  .row{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+  .row .icons{display:flex;gap:26px}
+  .row svg{width:23px;height:23px;fill:#6d28a8}
+  .row .icons svg{fill:#3a3a3c}
+  /* actions */
+  .actions{display:flex;gap:10px;margin-top:20px;min-height:38px}
+  .actions button{flex:1;border:0;border-radius:11px;font-size:14.5px;font-weight:600;padding:10px 6px;cursor:pointer;font-family:inherit}
+  .undo{background:#efe9fb;color:#6d28a8}
+  .reset{background:#f2f2f7;color:#3a3a3c}
+  .stepper{display:flex;gap:10px;margin-top:10px}
+  .stepper button{flex:1;border:1px solid #e2d9f5;background:#fff;color:#6d28a8;border-radius:11px;font-size:13.5px;font-weight:600;padding:8px 6px;cursor:pointer;font-family:inherit}
+  .stepper button:active{background:#f5f1fc}
+  :focus-visible{outline:2px solid #7c3aed;outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){
+    .handle{transition:none}
+    *{animation:none!important}
+  }
+</style>
+</head>
+<body>
+<p class="hint"><b>Try it:</b> drag the moon at the right end of the timeline inwards. The end of the episode becomes the sleep stop — chapters stay visible, so you can land on one. Drag it back to the end to cancel, or use Undo after you let go.</p>
+
+<div class="phone" role="application" aria-label="Apple Podcasts Now Playing study">
+  <div class="grab"></div>
+  <div class="screen">
+    <div class="art" aria-hidden="true">
+      <div class="waves">
+        <i style="height:14px"></i><i style="height:30px"></i><i style="height:44px"></i><i style="height:22px"></i><i style="height:52px"></i><i style="height:34px"></i><i style="height:18px"></i><i style="height:40px"></i><i style="height:26px"></i><i style="height:48px"></i><i style="height:20px"></i><i style="height:32px"></i>
+      </div>
+      <span>Circuit Breaker<small>Weekly · Technology</small></span>
+    </div>
+
+    <div class="title">
+      <h1>How chips got so small</h1>
+      <p>Circuit Breaker</p>
+    </div>
+    <div class="date">Dec 29 · 48 min</div>
+
+    <div class="tl">
+      <div class="trackwrap" id="trackwrap">
+        <div class="track" id="track">
+          <div class="lost" id="lost" style="left:100%"></div>
+          <div class="kept" id="kept" style="left:38.3%;right:0"></div>
+          <div class="played"></div>
+          <div class="chap" style="left:25%"></div>
+          <div class="chap" style="left:64.6%"></div>
+          <div class="chap" style="left:87.5%"></div>
+          <div class="endcap" id="endcap"></div>
+        </div>
+        <div class="handle" id="handle" role="slider" tabindex="0" aria-label="Sleep stop. Drag left to set where playback stops." aria-valuemin="0" aria-valuemax="48" aria-valuenow="48" aria-valuetext="Off, plays to the end">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 14.2A8.8 8.8 0 0 1 9.8 3.4a.6.6 0 0 0-.8-.8 10.4 10.4 0 1 0 12.4 12.4.6.6 0 0 0-.8-.8z"/></svg>
+        </div>
+      </div>
+      <div class="times"><span id="elapsed">18:24</span><span class="stop" id="stopLabel"></span><span id="remain">-29:36</span></div>
+    </div>
+
+    <div class="sleep off" id="sleepBox" aria-live="polite">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 14.2A8.8 8.8 0 0 1 9.8 3.4a.6.6 0 0 0-.8-.8 10.4 10.4 0 1 0 12.4 12.4.6.6 0 0 0-.8-.8z"/></svg>
+      <div><div class="main" id="sleepMain">Sleep timer off</div><div class="sub" id="sleepSub">Drag the moon in to choose where playback stops.</div></div>
+    </div>
+
+    <div class="transport" aria-hidden="true">
+      <button class="side" tabindex="-1"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M12 5V1L6.5 5.5 12 10V6c3.3 0 6 2.7 6 6s-2.7 6-6 6-6-2.7-6-6H4c0 4.4 3.6 8 8 8s8-3.6 8-8-3.6-7-8-7z"/></svg></button>
+      <button class="play" tabindex="-1"><svg viewBox="0 0 24 24" width="58" height="58"><path d="M7 4.8v14.4c0 .9 1 1.5 1.8 1L20 13a1.2 1.2 0 0 0 0-2L8.8 3.9C8 3.4 7 4 7 4.8z"/></svg></button>
+      <button class="side" tabindex="-1"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M12 5V1l5.5 4.5L12 10V6c-3.3 0-6 2.7-6 6s2.7 6 6 6 6-2.7 6-6h2c0 4.4-3.6 8-8 8s-8-3.6-8-8 3.6-7 8-7z" transform="scale(-1,1) translate(-24,0)"/></svg></button>
+    </div>
+
+    <div class="vol" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9H4z"/></svg>
+      <div class="bar"><i></i></div>
+      <svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9H4zm14.5 3a3.5 3.5 0 0 0-2-3.2v6.4a3.5 3.5 0 0 0 2-3.2z"/></svg>
+    </div>
+
+    <div class="actions">
+      <button class="undo" id="undoBtn" hidden>Undo</button>
+      <button class="reset" id="resetBtn">Reset</button>
+    </div>
+    <div class="stepper" aria-label="Set sleep stop in five minute steps">
+      <button id="minusBtn">Stop 5 min sooner</button>
+      <button id="plusBtn">Stop 5 min later</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var TOTAL=48*60, ELAPSED=18*60+24; // seconds
+  var CHAPTERS=[{t:0,n:"Cold open"},{t:12*60,n:"The interview"},{t:31*60,n:"Listener questions"},{t:42*60,n:"Credits"},{t:TOTAL,n:"the end"}];
+  var committed=TOTAL, preview=TOTAL, dragging=false, prevCommitted=TOTAL;
+  var wrap=document.getElementById('trackwrap'), track=document.getElementById('track'),
+      handle=document.getElementById('handle'), kept=document.getElementById('kept'),
+      lost=document.getElementById('lost'), endcap=document.getElementById('endcap'),
+      sleepBox=document.getElementById('sleepBox'), sleepMain=document.getElementById('sleepMain'),
+      sleepSub=document.getElementById('sleepSub'), stopLabel=document.getElementById('stopLabel'),
+      remain=document.getElementById('remain'), undoBtn=document.getElementById('undoBtn');
+
+  function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+  function chapterAt(t){var c=CHAPTERS[0];for(var i=0;i<CHAPTERS.length;i++){if(CHAPTERS[i].t<=t+1)c=CHAPTERS[i];}return c;}
+  function snap(t){
+    for(var i=0;i<CHAPTERS.length;i++){ if(Math.abs(t-CHAPTERS[i].t)<=90) return CHAPTERS[i].t; }
+    return Math.round(t/30)*30;
+  }
+  function render(t, isPreview){
+    var pct=t/TOTAL*100;
+    handle.style.left=pct+"%";
+    kept.style.left=(ELAPSED/TOTAL*100)+"%";
+    kept.style.right=(100-pct)+"%";
+    lost.style.left=pct+"%";
+    endcap.style.opacity = t>=TOTAL-1 ? "0":"1";
+    var off = t>=TOTAL-1;
+    remain.textContent = "-"+fmt(TOTAL-ELAPSED);
+    if(off){
+      sleepBox.classList.add('off');
+      sleepMain.textContent = isPreview ? "Release to cancel" : "Sleep timer off";
+      sleepSub.textContent = isPreview ? "Back at the end of the episode." : "Drag the moon in to choose where playback stops.";
+      stopLabel.textContent="";
+      handle.setAttribute('aria-valuenow', Math.round(t/60));
+      handle.setAttribute('aria-valuetext',"Off, plays to the end");
+    }else{
+      sleepBox.classList.remove('off');
+      var left=t-ELAPSED, ch=chapterAt(t);
+      sleepMain.textContent=(isPreview?"Stops":"Sleep stops")+" in "+fmt(left);
+      sleepSub.textContent = t>=TOTAL-90 ? "At the end of the episode." : ("At "+fmt(t)+" · inside \u201C"+ch.n+"\u201D.");
+      stopLabel.textContent="Stops "+fmt(t);
+      handle.setAttribute('aria-valuenow', Math.round(t/60));
+      handle.setAttribute('aria-valuetext',"Stops in "+fmt(left)+", inside "+ch.n);
+    }
+    undoBtn.hidden = !(committed<TOTAL-1 && !dragging);
+  }
+  function xToTime(clientX){
+    var r=track.getBoundingClientRect();
+    var ratio=(clientX-r.left)/r.width; ratio=Math.max(0,Math.min(1,ratio));
+    var t=ratio*TOTAL;
+    return Math.max(ELAPSED+120, Math.min(TOTAL, t));
+  }
+  handle.addEventListener('pointerdown',function(e){
+    dragging=true; prevCommitted=committed;
+    handle.setPointerCapture(e.pointerId); handle.classList.add('on');
+    preview=xToTime(e.clientX); render(snap(preview),true); e.preventDefault();
+  });
+  handle.addEventListener('pointermove',function(e){
+    if(!dragging)return; preview=xToTime(e.clientX); render(snap(preview),true);
+  });
+  function finish(commit){
+    if(!dragging)return; dragging=false; handle.classList.remove('on');
+    if(commit){ committed = snap(preview)>=TOTAL-45 ? TOTAL : snap(preview); }
+    else { committed = prevCommitted; }
+    preview=committed; render(committed,false);
+  }
+  handle.addEventListener('pointerup',function(){finish(true);});
+  handle.addEventListener('pointercancel',function(){finish(false);});
+  document.addEventListener('keydown',function(e){
+    if(e.key==="Escape" && dragging) finish(false);
+  });
+  handle.addEventListener('keydown',function(e){
+    var step=5*60, t=committed;
+    if(e.key==="ArrowLeft"){t=Math.max(ELAPSED+120,committed-step);}
+    else if(e.key==="ArrowRight"){t=Math.min(TOTAL,committed+step);}
+    else return;
+    e.preventDefault(); committed=t; preview=t; render(t,false);
+  });
+  undoBtn.addEventListener('click',function(){committed=TOTAL;preview=TOTAL;render(TOTAL,false);});
+  document.getElementById('resetBtn').addEventListener('click',function(){committed=TOTAL;preview=TOTAL;render(TOTAL,false);});
+  document.getElementById('minusBtn').addEventListener('click',function(){
+    var base=committed>=TOTAL-1?TOTAL:committed;
+    committed=Math.max(ELAPSED+120,base-5*60); preview=committed; render(committed,false);
+  });
+  document.getElementById('plusBtn').addEventListener('click',function(){
+    if(committed>=TOTAL-1)return;
+    committed=Math.min(TOTAL,committed+5*60); preview=committed; render(committed,false);
+  });
+  render(TOTAL,false);
+})();
+</script>
+</body>
+</html>
