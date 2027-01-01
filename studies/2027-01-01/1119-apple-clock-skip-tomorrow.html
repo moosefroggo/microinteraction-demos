@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apple Clock — Skip tomorrow</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#ddd8d2;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;display:flex;justify-content:center;padding:28px 12px 40px;color:#fff}
+.phone{width:390px;max-width:100%;height:844px;background:#000;border-radius:54px;border:3px solid #3a3a3c;box-shadow:0 24px 60px rgba(0,0,0,.35),inset 0 0 0 2px #000;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:112px;height:30px;background:#000;border-radius:20px;z-index:5;box-shadow:inset 0 0 0 1px #1c1c1e}
+.status{display:flex;justify-content:space-between;padding:16px 30px 4px;font-size:15px;font-weight:600}
+.status .icons{letter-spacing:2px;font-size:12px;padding-top:2px}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 20px 2px}
+.bar button{background:none;border:0;color:#ff9f0a;font-size:17px;cursor:pointer;min-width:52px}
+.bar button:last-child{text-align:right;font-size:28px;line-height:1}
+h1{font-size:34px;font-weight:700;padding:2px 20px 10px;letter-spacing:-.02em}
+.sec{display:flex;gap:8px;align-items:center;color:#8e8e93;font-size:15px;padding:10px 20px 6px;border-top:.5px solid #2c2c2e}
+.card{margin:2px 16px 0;background:#1c1c1e;border-radius:14px;padding:16px}
+.row{display:flex;justify-content:space-between;align-items:flex-start}
+.time{font-size:44px;font-weight:300;letter-spacing:-.02em;line-height:1}
+.time small{font-size:20px}
+.label{color:#ebebf5;font-size:14px;margin-top:5px}
+.label span{color:#8e8e93}
+.switch{width:51px;height:31px;border-radius:20px;background:#30d158;position:relative;cursor:pointer;border:0;flex:none;margin-top:6px}
+.switch::after{content:"";position:absolute;top:2px;right:2px;width:27px;height:27px;background:#fff;border-radius:50%;transition:left .2s,right .2s;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.switch.off{background:#39393d}.switch.off::after{right:auto;left:2px}
+.days{display:flex;gap:6px;margin:14px 0 4px}
+.days i{font-style:normal;width:28px;height:28px;border-radius:50%;background:#ff9f0a;color:#000;display:grid;place-items:center;font-size:12px;font-weight:700}
+.nextwrap{margin-top:14px;border-top:.5px solid #2c2c2e;padding-top:14px}
+.hint{font-size:12px;color:#8e8e93;margin-bottom:8px}
+.track{position:relative;height:118px}
+.pill{position:absolute;left:0;right:0;top:0;background:#2c2c2e;border:1px solid #3a3a3c;border-radius:12px;padding:12px 14px;cursor:grab;touch-action:none;user-select:none;z-index:2}
+.pill:active{cursor:grabbing}
+.pill b{font-size:15px;display:block}
+.pill span{font-size:13px;color:#aeaeb2}
+.pill.skipped{background:#171719;color:#8e8e93}
+.pill.skipped b{text-decoration:line-through}
+.zone{position:absolute;left:0;right:0;top:52px;height:58px;border:1.5px dashed #48484a;border-radius:12px;display:grid;place-items:center;color:#8e8e93;font-size:13px;text-align:center;padding:4px}
+.zone.hot{border-color:#ff453a;color:#ff6961;background:rgba(255,69,58,.10)}
+.progress{height:4px;background:#2c2c2e;border-radius:4px;margin-top:10px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:#ff9f0a}
+.nextline{font-size:14px;margin-top:12px;color:#ebebf5}
+.nextline b{color:#ff9f0a;font-weight:600}
+.actions{display:flex;gap:10px;margin-top:12px}
+.actions button{flex:1;padding:11px;border-radius:10px;border:0;font-size:15px;cursor:pointer;background:#2c2c2e;color:#ff9f0a}
+.actions button.primary{background:#ff9f0a;color:#000;font-weight:600}
+.other{margin:14px 16px 0}
+.orow{display:flex;justify-content:space-between;align-items:center;background:#1c1c1e;border-radius:12px;padding:13px 16px;margin-bottom:8px;color:#8e8e93}
+.orow .t{font-size:30px;font-weight:300;color:#ebebf5}
+.orow small{font-size:15px}
+.reset{margin:auto auto 8px;background:none;border:0;color:#636366;font-size:13px;cursor:pointer;padding:8px}
+.home{width:134px;height:5px;background:#fff;border-radius:3px;margin:0 auto 8px;opacity:.9}
+.minus{display:none;width:22px;height:22px;border-radius:50%;background:#ff453a;color:#fff;border:0;margin-right:8px;cursor:pointer}
+.editing .minus{display:inline-block}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><div class="phone" id="phone">
+<div class="island"></div>
+<div class="status"><span>10:56</span><span class="icons">▂▄▆ ⌁ ▰</span></div>
+<div class="bar"><button id="editBtn">Edit</button><button id="addBtn" aria-label="Add alarm">+</button></div>
+<h1>Alarms</h1>
+<div class="sec">🛏&nbsp; Sleep | Wake Up</div>
+<div class="card" id="card">
+  <div class="row"><div><div class="time">6:45 <small>AM</small></div><div class="label">Wake up <span>· Alarm, Every day</span></div></div>
+  <button class="minus" aria-label="Delete">−</button><button class="switch" id="mainSwitch" aria-label="Toggle alarm"></button></div>
+  <div class="days"><i>S</i><i>M</i><i>T</i><i>W</i><i>T</i><i>F</i><i>S</i></div>
+  <div class="nextwrap">
+    <div class="hint">Pull the next alarm down to skip just that morning.</div>
+    <div class="track">
+      <div class="zone" id="zone">Skip tomorrow<br>Sat, Jan 2</div>
+      <div class="pill" id="pill"><b id="pillTitle">Tomorrow — Sat, Jan 2</b><span id="pillSub">Rings at 6:45 AM</span></div>
+    </div>
+    <div class="progress"><i id="prog"></i></div>
+    <div class="nextline" id="nextLine">Next alarm: <b>Tomorrow, Sat Jan 2</b></div>
+    <div class="actions"><button id="undoBtn" class="primary" hidden>Undo — ring tomorrow</button><button id="tapBtn">Skip tomorrow</button></div>
+  </div>
+</div>
+<div class="other" id="other">
+  <div class="orow"><div><span class="t">8:30 <small>AM</small></span><div style="font-size:13px">Gym, Weekdays</div></div><button class="switch off sw" aria-label="Toggle 8:30 alarm"></button></div>
+  <div class="orow"><div><span class="t">9:15 <small>PM</small></span><div style="font-size:13px">Wind down, Sundays</div></div><button class="switch off sw" aria-label="Toggle 9:15 alarm"></button></div>
+</div>
+<button class="reset" id="resetBtn">↺ Reset study</button>
+<div class="home"></div>
+</div>
+<script>
+const pill=document.getElementById('pill'),zone=document.getElementById('zone'),prog=document.getElementById('prog'),
+nextLine=document.getElementById('nextLine'),undoBtn=document.getElementById('undoBtn'),tapBtn=document.getElementById('tapBtn'),
+pillTitle=document.getElementById('pillTitle'),pillSub=document.getElementById('pillSub');
+const TH=76; let skipped=false,dragging=false,startY=0,dy=0,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function render(){
+ pill.classList.toggle('skipped',skipped);
+ pillTitle.textContent=skipped?'Skipped — Sat, Jan 2':'Tomorrow — Sat, Jan 2';
+ pillSub.textContent=skipped?'Will not ring':'Rings at 6:45 AM';
+ nextLine.innerHTML=skipped?'Next alarm: <b>Sunday, Jan 3</b>':'Next alarm: <b>Tomorrow, Sat Jan 2</b>';
+ undoBtn.hidden=!skipped; tapBtn.textContent=skipped?'Ring tomorrow':'Skip tomorrow';
+ zone.classList.remove('hot'); prog.style.width=skipped?'100%':'0%';
+ pill.style.transform='translateY(0px)';
+}
+function setDrag(v){
+ dy=Math.max(0,Math.min(110,v)); pill.style.transform=`translateY(${dy}px)`;
+ prog.style.width=Math.min(100,dy/TH*100)+'%'; zone.classList.toggle('hot',dy>TH*.55);
+ nextLine.innerHTML=dy>TH*.55?'Next alarm: <b>Sunday, Jan 3</b>':'Next alarm: <b>Tomorrow, Sat Jan 2</b>';
+}
+pill.addEventListener('pointerdown',e=>{if(skipped)return;dragging=true;startY=e.clientY;pill.setPointerCapture(e.pointerId)});
+pill.addEventListener('pointermove',e=>{if(!dragging)return;setDrag(e.clientY-startY)});
+let suppressClick=0;
+function endDrag(){if(!dragging)return;dragging=false;if(dy>=TH){skipped=true;suppressClick=Date.now()} dy=0;render()}
+pill.addEventListener('pointerup',endDrag); pill.addEventListener('pointercancel',endDrag);
+pill.addEventListener('click',()=>{if(Date.now()-suppressClick<350)return;if(skipped){skipped=false;render()}});
+tapBtn.onclick=()=>{skipped=!skipped;render()};
+undoBtn.onclick=()=>{skipped=false;render()};
+document.getElementById('mainSwitch').onclick=e=>e.target.classList.toggle('off');
+document.querySelectorAll('.sw').forEach(b=>b.onclick=()=>b.classList.toggle('off'));
+document.getElementById('editBtn').onclick=e=>{const p=document.getElementById('phone');p.classList.toggle('editing');e.target.textContent=p.classList.contains('editing')?'Done':'Edit'};
+document.getElementById('addBtn').onclick=()=>{const d=document.createElement('div');d.className='orow';d.innerHTML='<div><span class="t">9:00 <small>AM</small></span><div style="font-size:13px">Alarm</div></div>';const b=document.createElement('button');b.className='switch sw';b.setAttribute('aria-label','Toggle 9:00 alarm');b.onclick=()=>b.classList.toggle('off');d.appendChild(b);document.getElementById('other').appendChild(d)};
+document.getElementById('resetBtn').onclick=()=>{skipped=false;dy=0;render()};
+render();
+</script></body></html>
