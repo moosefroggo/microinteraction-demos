@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Calendar — Change an event's duration</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --ink:#202124; --mut:#5f6368; --line:#dadce0; --blue:#1a73e8;
+    --evt:#aecbfa; --evt-ink:#174ea6; --next:#d7aefb; --next-ink:#681da8;
+    --stand:#a8dab5; --stand-ink:#137333; --red:#d93025; --redbg:#fce8e6;
+  }
+  body{background:#e8eaed;font-family:Roboto,Arial,Helvetica,sans-serif;color:var(--ink);
+       display:flex;flex-direction:column;align-items:center;padding:22px 10px 30px}
+  .caption{max-width:390px;width:100%;margin-bottom:10px;font-size:13px;color:var(--mut);line-height:1.45}
+  .caption b{color:var(--ink)}
+  .phone{width:390px;max-width:100%;background:#fff;border-radius:28px;overflow:hidden;
+         box-shadow:0 10px 34px rgba(32,33,36,.28);display:flex;flex-direction:column;height:740px}
+  /* ---- Google Calendar header ---- */
+  header{padding:14px 16px 6px;display:flex;align-items:center;gap:18px}
+  header .burger{font-size:19px;color:var(--mut)}
+  header h1{font-size:21px;font-weight:400;flex:1}
+  header .search{font-size:17px;color:var(--mut)}
+  .avatar{width:30px;height:30px;border-radius:50%;background:#7b1fa2;color:#fff;
+          display:flex;align-items:center;justify-content:center;font-size:14px}
+  .week{display:flex;padding:6px 10px 10px;border-bottom:1px solid var(--line)}
+  .day{flex:1;text-align:center}
+  .day small{display:block;font-size:11px;color:var(--mut);letter-spacing:.4px}
+  .day span{display:inline-flex;margin-top:3px;width:34px;height:34px;border-radius:50%;
+            align-items:center;justify-content:center;font-size:15px}
+  .day.today span{background:var(--blue);color:#fff;font-weight:500}
+  .day.sel small{color:var(--blue)}
+  /* ---- Day timeline ---- */
+  .scroll{flex:1;overflow:hidden;position:relative;background:#fff}
+  .grid{position:relative;height:560px;margin-left:52px;border-left:1px solid var(--line)}
+  .hour{position:absolute;left:0;right:0;border-top:1px solid #e8eaed}
+  .hour i{position:absolute;left:-52px;top:-8px;width:42px;text-align:right;font-style:normal;
+          font-size:11px;color:var(--mut)}
+  .nowline{position:absolute;left:-4px;right:0;border-top:2px solid var(--red);z-index:5}
+  .nowline::before{content:"";position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--red)}
+  .evt{position:absolute;left:6px;right:14px;border-radius:6px;padding:6px 9px;overflow:hidden;z-index:3}
+  .evt b{display:block;font-size:13.5px;font-weight:500;line-height:1.25}
+  .evt span{font-size:12px;opacity:.85}
+  .evt.stand{background:var(--stand);color:var(--stand-ink)}
+  .evt.next{background:var(--next);color:var(--next-ink)}
+  /* The event being resized */
+  #main{background:var(--evt);color:var(--evt-ink);z-index:6;touch-action:none;cursor:grab}
+  #main.dragging{cursor:grabbing;box-shadow:0 6px 18px rgba(23,78,166,.35)}
+  #main.conflict{background:var(--redbg);color:var(--red)}
+  #main .ghost{position:absolute;left:0;right:0;border-top:2px dashed rgba(23,78,166,.65);pointer-events:none}
+  #main .ghost em{position:absolute;right:6px;top:-16px;font-style:normal;font-size:10.5px;color:var(--evt-ink)}
+  #handle{position:absolute;left:0;right:0;bottom:0;height:22px;display:flex;align-items:flex-end;justify-content:center;cursor:ns-resize}
+  #handle::after{content:"";width:38px;height:5px;border-radius:3px;background:rgba(23,78,166,.55);margin-bottom:5px}
+  #main.conflict #handle::after{background:rgba(217,48,37,.6)}
+  /* Live chip that rides the bottom edge */
+  #chip{position:absolute;left:10px;z-index:9;background:#202124;color:#fff;font-size:12.5px;font-weight:500;
+        padding:6px 10px;border-radius:16px;white-space:nowrap;opacity:0;pointer-events:none;
+        transform:translateY(4px);transition:opacity .15s,transform .15s;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+  #chip.on{opacity:1;transform:translateY(0)}
+  #chip.bad{background:var(--red)}
+  /* ---- Bottom detail / controls ---- */
+  .sheet{border-top:1px solid var(--line);padding:12px 16px 14px;background:#fff}
+  .sheet .t{font-size:15px;font-weight:500}
+  .sheet .s{font-size:13px;color:var(--mut);margin-top:2px;min-height:18px}
+  .row{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .stepper button{border:0;background:#fff;width:40px;height:34px;font-size:18px;color:var(--blue);cursor:pointer}
+  .stepper button:active{background:#e8f0fe}
+  .stepper output{min-width:52px;text-align:center;font-size:13.5px;font-weight:500}
+  .spacer{flex:1}
+  .btn{border:0;border-radius:18px;padding:9px 16px;font-size:13.5px;font-weight:500;cursor:pointer;background:#e8f0fe;color:var(--blue)}
+  .btn:active{background:#d2e3fc}
+  #undo{display:none;background:#202124;color:#fff}
+  #undo.show{display:block}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+<p class="caption"><b>Study:</b> drag the bottom edge of <b>Design review</b>. Its end time, length and the clash with Deep work update while you drag — no Edit screen, no time wheels.</p>
+
+<div class="phone" role="application" aria-label="Google Calendar day view study">
+  <header>
+    <span class="burger">☰</span><h1>January</h1><span class="search">⌕</span>
+    <span class="avatar">M</span>
+  </header>
+  <div class="week" aria-hidden="true">
+    <div class="day"><small>S</small><span>28</span></div>
+    <div class="day"><small>M</small><span>29</span></div>
+    <div class="day"><small>T</small><span>30</span></div>
+    <div class="day"><small>W</small><span>31</span></div>
+    <div class="day today sel"><small>T</small><span>1</span></div>
+    <div class="day"><small>F</small><span>2</span></div>
+    <div class="day"><small>S</small><span>3</span></div>
+  </div>
+
+  <div class="scroll">
+    <div class="grid" id="grid"></div>
+    <div id="chip" role="status"></div>
+  </div>
+
+  <div class="sheet">
+    <div class="t">Design review</div>
+    <div class="s" id="status">Thu, Jan 1 · 10:00 – 11:00 AM</div>
+    <div class="row">
+      <div class="stepper" aria-label="Change duration in 15 minute steps">
+        <button id="minus" aria-label="Shorter by 15 minutes">−</button>
+        <output id="durOut">1h</output>
+        <button id="plus" aria-label="Longer by 15 minutes">+</button>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn" id="undo">Undo</button>
+      <button class="btn" id="reset">↺ Reset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var PX_PER_MIN = 56/60;              // 56px per hour
+  var DAY_TOP_HOUR = 9;                // grid starts 9:00
+  var START = 10*60;                   // 10:00, minutes from midnight
+  var NEXT_START = 11*60+30;           // Deep work starts 11:30
+  var MIN_D = 30, MAX_D = 150, ORIG = 60;
+  var grid = document.getElementById('grid');
+  var chip = document.getElementById('chip');
+  var status = document.getElementById('status');
+  var durOut = document.getElementById('durOut');
+  var undoBtn = document.getElementById('undo');
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function y(mins){ return (mins - DAY_TOP_HOUR*60) * PX_PER_MIN; }
+  function fmt(mins){
+    var h = Math.floor(mins/60), m = mins%60, ap = h>=12 ? 'PM':'AM';
+    var hh = h%12; if(hh===0) hh=12;
+    return hh + ':' + (m<10?'0':'') + m + ' ' + ap;
+  }
+  function fmtDur(d){
+    if(d<60) return d+'m';
+    var h=Math.floor(d/60), m=d%60;
+    return m ? h+'h '+m+'m' : h+'h';
+  }
+
+  // Grid lines + hour labels
+  for(var h=DAY_TOP_HOUR; h<=18; h++){
+    var line=document.createElement('div'); line.className='hour';
+    line.style.top = y(h*60)+'px';
+    var lab=document.createElement('i'); lab.textContent = fmt(h*60).replace(':00 ',' ');
+    line.appendChild(lab); grid.appendChild(line);
+  }
+  // "Now" line at 9:42
+  var now=document.createElement('div'); now.className='nowline'; now.style.top=y(9*60+42)+'px'; grid.appendChild(now);
+
+  function block(cls, topMin, durMin, title, sub){
+    var el=document.createElement('div'); el.className='evt '+cls;
+    el.style.top=y(topMin)+'px'; el.style.height=(durMin*PX_PER_MIN-3)+'px';
+    el.innerHTML='<b></b><span></span>';
+    el.querySelector('b').textContent=title; el.querySelector('span').textContent=sub;
+    grid.appendChild(el); return el;
+  }
+  block('stand', 9*60, 30, 'Standup', '9:00 – 9:30 AM');
+  block('next', NEXT_START, 45, 'Deep work', '11:30 AM – 12:15 PM');
+  block('stand', 13*60, 60, 'Lunch with Sara', '1:00 – 2:00 PM');
+
+  // Main resizable event
+  var main=document.createElement('div'); main.id='main'; main.className='evt';
+  main.style.top=y(START)+'px';
+  main.innerHTML='<b>Design review</b><span id="mainSub"></span>'+
+                 '<div class="ghost" id="ghost"><em>original end</em></div>'+
+                 '<div id="handle" aria-label="Drag to change duration"></div>';
+  grid.appendChild(main);
+  var mainSub=document.getElementById('mainSub');
+  var ghost=document.getElementById('ghost');
+
+  var duration = ORIG, committed = ORIG, dragStartDur = ORIG, dragging=false;
+
+  function render(d, isDrag){
+    // Rubber-band past the next event: extra minutes count for a third
+    var shown = d;
+    var limit = NEXT_START - START; // 90
+    if(d > limit) shown = limit + Math.round((d-limit)/3);
+    var conflict = d > limit;
+    main.style.height = (shown*PX_PER_MIN - 3)+'px';
+    main.classList.toggle('conflict', conflict);
+    mainSub.textContent = '10:00 – ' + fmt(START+d) + ' · ' + fmtDur(d);
+    ghost.style.top = (ORIG*PX_PER_MIN - 2)+'px';
+    ghost.style.display = (isDrag && d!==ORIG) ? 'block' : 'none';
+    durOut.textContent = fmtDur(committed);
+    if(isDrag){
+      chip.textContent = conflict
+        ? fmt(START+d) + ' · overlaps Deep work'
+        : 'Ends ' + fmt(START+d) + ' · ' + fmtDur(d);
+      chip.classList.toggle('bad', conflict);
+      chip.classList.add('on');
+      chip.style.top = (y(START) + shown*PX_PER_MIN + 8)+'px';
+      chip.style.left = '64px';
+      status.textContent = conflict
+        ? 'Release to stop at 11:30 AM, before Deep work'
+        : (d===ORIG ? 'Back at the original length — release to cancel'
+                    : 'Release to end at ' + fmt(START+d));
+    }
+  }
+  function settle(d){
+    committed = d; duration = d;
+    chip.classList.remove('on');
+    status.textContent = 'Thu, Jan 1 · 10:00 AM – ' + fmt(START+d) + ' · ' + fmtDur(d);
+    undoBtn.classList.toggle('show', d!==ORIG);
+    render(d,false);
+  }
+
+  // ---- Drag the bottom edge (contact is separate from commitment) ----
+  var startY=0;
+  function onDown(e){
+    dragging=true; dragStartDur=duration; startY=e.clientY;
+    main.classList.add('dragging');
+    main.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+  function onMove(e){
+    if(!dragging) return;
+    var dMin = Math.round(((e.clientY-startY)/PX_PER_MIN)/15)*15;
+    duration = Math.max(MIN_D, Math.min(MAX_D, dragStartDur + dMin));
+    render(duration,true);
+  }
+  function onUp(){
+    if(!dragging) return;
+    dragging=false; main.classList.remove('dragging');
+    var limit = NEXT_START - START;
+    if(duration > limit) duration = limit;        // settle at the last free minute
+    settle(duration);                              // release = commitment; original = cancel
+  }
+  function onCancel(){
+    if(!dragging) return;
+    dragging=false; main.classList.remove('dragging');
+    duration = dragStartDur; settle(duration);
+  }
+  main.addEventListener('pointerdown', onDown);
+  main.addEventListener('pointermove', onMove);
+  main.addEventListener('pointerup', onUp);
+  main.addEventListener('pointercancel', onCancel);
+
+  // ---- Non-drag equivalent (also the reduced-motion path) ----
+  function step(delta){
+    var limit = NEXT_START - START;
+    var d = Math.max(MIN_D, Math.min(MAX_D, committed + delta));
+    if(d > limit) d = limit;
+    settle(d);
+  }
+  document.getElementById('plus').addEventListener('click', function(){ step(15); });
+  document.getElementById('minus').addEventListener('click', function(){ step(-15); });
+  undoBtn.addEventListener('click', function(){ settle(ORIG); });
+  document.getElementById('reset').addEventListener('click', function(){ settle(ORIG); });
+
+  main.addEventListener('keydown', function(e){
+    if(e.key==='ArrowDown'){ step(15); e.preventDefault(); }
+    if(e.key==='ArrowUp'){ step(-15); e.preventDefault(); }
+  });
+  main.tabIndex=0;
+  if(reduced){ /* transitions already off via CSS; stepper gives a no-motion path */ }
+
+  settle(ORIG);
+})();
+</script>
+</body>
+</html>
