@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citymapper — Get-off alert</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:#e9ebe8;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;color:#17251b}
+  .wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:22px 12px 30px}
+  .caption{max-width:390px;width:100%;font-size:13px;color:#4c5a50;line-height:1.45;margin:0 2px 12px}
+  .caption b{color:#17251b}
+  .phone{width:390px;max-width:100%;background:#fff;border-radius:36px;overflow:hidden;box-shadow:0 18px 50px rgba(20,40,25,.25),0 0 0 1px #cfd4cf}
+  .statusbar{display:flex;justify-content:space-between;padding:12px 22px 4px;font-size:13px;font-weight:600}
+  .appbar{display:flex;align-items:center;gap:14px;padding:10px 16px 12px;border-bottom:1px solid #edf0ed}
+  .back{font-size:22px;line-height:1;color:#17251b;background:none;border:0;cursor:pointer;padding:2px 4px}
+  .appbar .t{font-size:17px;font-weight:700}
+  .appbar .s{font-size:12.5px;color:#6a776d;margin-top:1px}
+  .reset{margin-left:auto;background:#eef6ef;color:#1d7a35;border:1px solid #cfe6d2;border-radius:999px;font-size:12.5px;font-weight:600;padding:6px 12px;cursor:pointer}
+  .summary{margin:14px 16px 0;background:#f4f8f4;border:1px solid #e2eee3;border-radius:16px;padding:13px 14px;display:flex;align-items:center;gap:12px}
+  .bus{background:#d43d2a;color:#fff;font-weight:800;font-size:15px;border-radius:7px;padding:5px 9px;letter-spacing:.02em}
+  .summary .a{font-size:15px;font-weight:700}
+  .summary .b{font-size:12.5px;color:#5f6d62;margin-top:2px}
+  .summary .eta{margin-left:auto;text-align:right}
+  .summary .eta .n{font-size:19px;font-weight:800;color:#1d7a35}
+  .summary .eta .u{font-size:11px;color:#6a776d}
+  .preview{margin:12px 16px 0;border-radius:16px;padding:14px;background:#17251b;color:#fff;transition:background .18s}
+  .preview.armed{background:#1d7a35}
+  .preview .lab{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+  .preview .big{font-size:21px;font-weight:800;margin-top:4px}
+  .preview .sub{font-size:13px;opacity:.85;margin-top:3px;line-height:1.4}
+  .hint{margin:12px 18px 2px;font-size:12.5px;color:#6a776d;line-height:1.45}
+  .route{position:relative;margin:6px 16px 0;padding:6px 0 2px}
+  .line{position:absolute;left:21px;top:22px;bottom:26px;width:4px;border-radius:2px;background:#cfe0d1}
+  .line .fill{position:absolute;left:0;top:0;width:100%;height:58%;background:#2ea44f;border-radius:2px}
+  .stop{position:relative;display:flex;align-items:center;gap:14px;padding:11px 4px;min-height:52px}
+  .dotwrap{position:relative;width:46px;height:32px;flex:0 0 46px}
+  .dot{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:50%;background:#fff;border:3.5px solid #9db8a2;z-index:2}
+  .stop.done .dot{border-color:#2ea44f;background:#2ea44f}
+  .stop .name{font-size:15px}
+  .stop.done .name{color:#42503f}
+  .stop .time{margin-left:auto;font-size:13px;color:#6a776d;font-variant-numeric:tabular-nums}
+  .stop.dest .name{font-weight:700}
+  .tether{position:absolute;left:25px;top:50%;height:3px;transform:translateY(-50%);background:#1d7a35;border-radius:2px;width:0;opacity:0;z-index:1}
+  .handle{position:absolute;left:4px;top:50%;transform:translate(0,-50%);width:28px;height:28px;border-radius:50%;background:#fff;border:4px solid #1d7a35;z-index:3;cursor:grab;touch-action:none;box-shadow:0 2px 7px rgba(20,60,30,.28);display:flex;align-items:center;justify-content:center}
+  .handle:active{cursor:grabbing}
+  .handle .bell{font-size:12px;line-height:1;display:none}
+  .handle.armed{background:#1d7a35}
+  .handle.armed .bell{display:block}
+  .ghost{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:50%;border:2px dashed #b9cbbc;z-index:0}
+  .zones{display:flex;gap:6px;margin:8px 16px 0}
+  .zone{flex:1;text-align:center;font-size:10.5px;color:#8a968c;padding:5px 2px;border-top:3px solid #e3eae3;line-height:1.3}
+  .zone.on{color:#1d7a35;font-weight:700;border-top-color:#1d7a35}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 16px 0}
+  .chip{border:1px solid #cfdccf;background:#fff;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;color:#243528}
+  .chip.sel{background:#1d7a35;border-color:#1d7a35;color:#fff}
+  .actions{display:flex;gap:8px;margin:14px 16px 20px}
+  .undo{flex:1;border:0;border-radius:12px;padding:12px;font-size:14.5px;font-weight:700;background:#eef6ef;color:#1d7a35;cursor:pointer;display:none}
+  .undo.show{display:block}
+  .foot{padding:0 16px 18px;font-size:11.5px;color:#93a095;line-height:1.5}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="caption"><b>Try it:</b> drag the green ring on your stop to the right. Further out means an earlier alert. Drag it back to the dashed circle, or let go early, to cancel. You can drag again any time to change it.</p>
+
+  <div class="phone">
+    <div class="statusbar"><span>4:02</span><span>5G&nbsp;&nbsp;▰▰▰▱</span></div>
+    <div class="appbar">
+      <button class="back" id="backBtn" aria-label="Back">‹</button>
+      <div><div class="t">Your trip</div><div class="s">Hyde Park Corner → Tottenham Court Rd</div></div>
+      <button class="reset" id="resetBtn">Reset</button>
+    </div>
+
+    <div class="summary">
+      <div class="bus">148</div>
+      <div><div class="a">towards Camden Town</div><div class="b">On board · next stop Green Park</div></div>
+      <div class="eta"><div class="n">16 min</div><div class="u">to your stop</div></div>
+    </div>
+
+    <div class="preview" id="preview">
+      <div class="lab" id="pvLab">Get-off alert</div>
+      <div class="big" id="pvBig">No alert set</div>
+      <div class="sub" id="pvSub">Most people miss this stop watching their phone. Set the alert on the stop itself.</div>
+    </div>
+
+    <p class="hint">Pull your stop away from the line to set when it should wake you.</p>
+
+    <div class="route" id="route">
+      <div class="line"><div class="fill"></div></div>
+
+      <div class="stop done"><div class="dotwrap"><div class="dot"></div></div><div class="name">Hyde Park Corner</div><div class="time">3:58 PM</div></div>
+      <div class="stop done"><div class="dotwrap"><div class="dot"></div></div><div class="name">Green Park</div><div class="time">4:03 PM</div></div>
+      <div class="stop"><div class="dotwrap"><div class="dot"></div></div><div class="name">Piccadilly Circus</div><div class="time">4:09 PM</div></div>
+      <div class="stop"><div class="dotwrap"><div class="dot"></div></div><div class="name">Oxford Circus</div><div class="time">4:13 PM</div></div>
+
+      <div class="stop dest" id="destStop">
+        <div class="dotwrap">
+          <div class="ghost"></div>
+          <div class="tether" id="tether"></div>
+          <div class="handle" id="handle" role="slider" aria-label="Get-off alert for Tottenham Court Road" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" tabindex="0"><span class="bell">🔔</span></div>
+        </div>
+        <div class="name">Tottenham Court Rd</div><div class="time">4:18 PM</div>
+      </div>
+
+      <div class="stop"><div class="dotwrap"><div class="dot"></div></div><div class="name">Goodge Street</div><div class="time">4:21 PM</div></div>
+    </div>
+
+    <div class="zones">
+      <div class="zone" data-z="0">Back here<br>no alert</div>
+      <div class="zone" data-z="1">At my stop<br>4:18 PM</div>
+      <div class="zone" data-z="2">1 stop before<br>4:13 PM</div>
+      <div class="zone" data-z="3">2 stops before<br>4:09 PM</div>
+    </div>
+
+    <div class="chips" id="chips" aria-label="Set alert without dragging">
+      <button class="chip" data-z="0">No alert</button>
+      <button class="chip" data-z="1">At my stop</button>
+      <button class="chip" data-z="2">1 stop before</button>
+      <button class="chip" data-z="3">2 stops before</button>
+    </div>
+
+    <div class="actions"><button class="undo" id="undoBtn">Undo — turn alert off</button></div>
+    <p class="foot">The phone buzzes and the stop name fills the screen at the moment you picked. Nothing is set until you let go.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  var handle=document.getElementById('handle'),
+      tether=document.getElementById('tether'),
+      preview=document.getElementById('preview'),
+      pvLab=document.getElementById('pvLab'), pvBig=document.getElementById('pvBig'), pvSub=document.getElementById('pvSub'),
+      undoBtn=document.getElementById('undoBtn'),
+      zones=[].slice.call(document.querySelectorAll('.zone')),
+      chips=[].slice.call(document.querySelectorAll('.chip'));
+  var MAX=196, ZONE_W=MAX/3;
+  var labels={0:['No alert set','Most people miss this stop watching their phone. Set the alert on the stop itself.'],
+              1:['Alert at 4:18 PM','Buzzes as the bus pulls into Tottenham Court Rd.'],
+              2:['Alert at 4:13 PM','Buzzes at Oxford Circus, one stop early, so you can gather your things.'],
+              3:['Alert at 4:09 PM','Buzzes at Piccadilly Circus, two stops early, the relaxed option.']};
+  var committed=0, dragging=false, startX=0, startZone=0, curX=0;
+
+  function zoneFor(x){ if(x<ZONE_W*0.5) return 0; if(x<ZONE_W*1.5) return 1; if(x<ZONE_W*2.5) return 2; return 3; }
+  function xFor(z){ return z===0?0:(z-0.5)*ZONE_W+ZONE_W*0.5; }
+
+  function render(z, x, live){
+    handle.style.transform='translate('+x+'px,-50%)';
+    tether.style.width=Math.max(0,x-2)+'px';
+    tether.style.opacity=x>4?1:0;
+    handle.classList.toggle('armed', z>0);
+    handle.setAttribute('aria-valuenow', z);
+    pvLab.textContent = live ? (z===0?'Let go to cancel':'Release to set') : 'Get-off alert';
+    pvBig.textContent = labels[z][0];
+    pvSub.textContent = labels[z][1];
+    preview.classList.toggle('armed', z>0);
+    zones.forEach(function(el){ el.classList.toggle('on', +el.dataset.z===z); });
+    chips.forEach(function(el){ el.classList.toggle('sel', +el.dataset.z===z); });
+    undoBtn.classList.toggle('show', !live && committed>0);
+  }
+  function commit(z){ committed=z; render(z, xFor(z), false); }
+
+  handle.addEventListener('pointerdown', function(e){
+    dragging=true; startX=e.clientX; startZone=committed; curX=xFor(committed);
+    handle.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  handle.addEventListener('pointermove', function(e){
+    if(!dragging) return;
+    curX=Math.max(0, Math.min(MAX, xFor(startZone)+(e.clientX-startX)));
+    render(zoneFor(curX), curX, true);
+  });
+  function endDrag(){
+    if(!dragging) return; dragging=false;
+    commit(zoneFor(curX));
+  }
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('pointercancel', function(){ if(dragging){ dragging=false; commit(startZone); } });
+
+  handle.addEventListener('keydown', function(e){
+    var z=committed;
+    if(e.key==='ArrowRight'||e.key==='ArrowUp'){ z=Math.min(3,z+1); }
+    else if(e.key==='ArrowLeft'||e.key==='ArrowDown'){ z=Math.max(0,z-1); }
+    else return;
+    e.preventDefault(); commit(z);
+  });
+
+  chips.forEach(function(el){ el.addEventListener('click', function(){ commit(+el.dataset.z); }); });
+  undoBtn.addEventListener('click', function(){ commit(0); });
+  document.getElementById('resetBtn').addEventListener('click', function(){ commit(0); });
+  document.getElementById('backBtn').addEventListener('click', function(){ commit(committed); });
+
+  commit(0);
+})();
+</script>
+</body>
+</html>
